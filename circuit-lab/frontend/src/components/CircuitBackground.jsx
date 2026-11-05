@@ -1,7 +1,10 @@
-// Ambient background: PCB-style traces with a light "current" pulse
-// traveling along them. Kept subtle (low opacity) so it reads as
-// atmosphere, not decoration competing with the form.
+// Ambient background: PCB-style traces with a subtle "current" pulse
+// Optimized for low-end hardware and zero CPU overhead.
+import { usePerformance } from "../context/PerformanceContext";
+
 export default function CircuitBackground() {
+  const { isLowEnd } = usePerformance();
+
   const traces = [
     "M -20 120 H 220 V 40 H 460 V 260 H 900",
     "M -20 420 H 160 V 520 H 520 V 340 H 1000",
@@ -24,7 +27,8 @@ export default function CircuitBackground() {
             width: 100%;
             height: 100%;
             z-index: 0;
-            opacity: 0.5;
+            opacity: 0.35;
+            pointer-events: none;
           }
           .trace {
             fill: none;
@@ -38,13 +42,12 @@ export default function CircuitBackground() {
             stroke-width: 2;
             stroke-linecap: round;
             stroke-dasharray: 6 240;
-            filter: drop-shadow(0 0 4px var(--accent));
-            animation: flow 5s linear infinite;
+            animation: flow 7s linear infinite;
+            will-change: stroke-dashoffset;
           }
           .pulse.copper {
             stroke: var(--primary);
-            filter: drop-shadow(0 0 4px var(--primary));
-            animation-duration: 6.5s;
+            animation-duration: 9s;
           }
           .node {
             fill: var(--surface-2);
@@ -55,26 +58,32 @@ export default function CircuitBackground() {
             from { stroke-dashoffset: 0; }
             to { stroke-dashoffset: -1000; }
           }
+          .perf-tier-low .pulse {
+            animation: none !important;
+            stroke-dasharray: none !important;
+            opacity: 0.25;
+          }
         `}</style>
       </defs>
 
       {traces.map((d, i) => (
         <path key={`base-${i}`} className="trace" d={d} />
       ))}
-      {traces.map((d, i) => (
-        <path
-          key={`pulse-${i}`}
-          className={`pulse ${i % 2 === 1 ? "copper" : ""}`}
-          d={d}
-          style={{ animationDelay: `${i * 1.1}s` }}
-        />
-      ))}
+      {!isLowEnd &&
+        traces.map((d, i) => (
+          <path
+            key={`pulse-${i}`}
+            className={`pulse ${i % 2 === 1 ? "copper" : ""}`}
+            d={d}
+            style={{ animationDelay: `${i * 1.5}s` }}
+          />
+        ))}
 
       {[
         [220, 120], [460, 40], [900, 260],
         [160, 420], [520, 340], [980, 460],
       ].map(([cx, cy], i) => (
-        <circle key={i} className="node" cx={cx} cy={cy} r="4" />
+        <circle key={i} className="node" cx={cx} cy={cy} r="3.5" />
       ))}
     </svg>
   );
