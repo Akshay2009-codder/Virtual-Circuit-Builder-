@@ -195,6 +195,16 @@ body.custom-cursor-active * {
   cursor: none !important;
 }
 
+.custom-cursor-container {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 99999;
+}
+
 .cursor-core,
 .cursor-trail,
 .cursor-ring,
@@ -203,7 +213,7 @@ body.custom-cursor-active * {
   top: 0;
   left: 0;
   pointer-events: none;
-  z-index: 9999;
+  z-index: 99999;
 }
 
 .cursor-core {
@@ -252,4 +262,40 @@ body.custom-cursor-active * {
 @keyframes wire-pulse {
   0% { stroke-dashoffset: 24; }
   100% { stroke-dashoffset: 0; }
+}
+
+/* ============================================================
+   Low-End Device & High-Performance Optimization Engine
+   ============================================================ */
+
+/* Disable expensive backdrop blurs and heavy filter effects on low devices */
+.perf-tier-low *,
+.perf-tier-low *::before,
+.perf-tier-low *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Tame heavy shadows on low tier */
+.perf-tier-low {
+  --box-shadow-heavy: 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+
+.perf-tier-low .part3d-label,
+.perf-tier-low .part3d-code-badge {
+  background: rgba(16, 22, 29, 0.98) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Hardware-accelerated canvas containers */
+canvas {
+  transform: translateZ(0);
+  image-rendering: auto;
+  touch-action: none;
+}
+
+/* Skip layout calculation on off-screen gallery items */
+.card-content-visibility {
+  content-visibility: auto;
+  contain-intrinsic-size: 280px 320px;
 }
