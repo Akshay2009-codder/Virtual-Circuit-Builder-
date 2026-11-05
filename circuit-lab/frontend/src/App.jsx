@@ -1,30 +1,56 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { AuthProvider } from "./context/AuthContext";
+import { PerformanceProvider, usePerformance } from "./context/PerformanceContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
 import CustomCursor from "./components/CustomCursor";
 import PageTransition from "./components/PageTransition";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import VerifyEmail from "./pages/VerifyEmail";
-import Dashboard from "./pages/Dashboard";
-import Components from "./pages/Components";
-import Builder from "./pages/Builder";
-import Tutorials from "./pages/Tutorials";
-import Share from "./pages/Share";
-import CircuitView from "./pages/CircuitView";
-import Profile from "./pages/Profile";
-import FollowList from "./components/FollowList";
-import PeopleSearch from "./components/PeopleSearch";
-import Admin from "./pages/Admin";
-import AdminLogin from "./pages/AdminLogin";
+import { ZapIcon } from "./components/icons/SvgIcons";
+
+// Code splitting / Lazy-loaded route chunks
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Components = lazy(() => import("./pages/Components"));
+const Builder = lazy(() => import("./pages/Builder"));
+const Tutorials = lazy(() => import("./pages/Tutorials"));
+const Share = lazy(() => import("./pages/Share"));
+const CircuitView = lazy(() => import("./pages/CircuitView"));
+const Profile = lazy(() => import("./pages/Profile"));
+const FollowList = lazy(() => import("./components/FollowList"));
+const PeopleSearch = lazy(() => import("./components/PeopleSearch"));
+const Admin = lazy(() => import("./pages/Admin"));
+const AdminLogin = lazy(() => import("./pages/AdminLogin"));
+
+function RouteSuspenseFallback() {
+  return (
+    <div
+      style={{
+        display: "grid",
+        placeItems: "center",
+        minHeight: "70vh",
+        color: "var(--primary)",
+        fontFamily: "var(--font-display)",
+        fontSize: 13,
+        letterSpacing: "0.05em",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <ZapIcon size={18} color="var(--primary)" /> Initializing CircuitLab...
+      </div>
+    </div>
+  );
+}
 
 function AnimatedRoutes() {
   const location = useLocation();
+  const { isLowEnd } = usePerformance();
 
-  return (
-    <AnimatePresence mode="wait">
+  const routesContent = (
+    <Suspense fallback={<RouteSuspenseFallback />}>
       <Routes location={location} key={location.pathname}>
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<PageTransition><Login /></PageTransition>} />
@@ -136,17 +162,26 @@ function AnimatedRoutes() {
           }
         />
       </Routes>
-    </AnimatePresence>
+    </Suspense>
   );
+
+  // On low devices skip AnimatePresence wait overhead to make page switches instantaneous
+  if (isLowEnd) {
+    return routesContent;
+  }
+
+  return <AnimatePresence mode="wait">{routesContent}</AnimatePresence>;
 }
 
 export default function App() {
   return (
     <BrowserRouter>
-      <CustomCursor />
-      <AuthProvider>
-        <AnimatedRoutes />
-      </AuthProvider>
+      <PerformanceProvider>
+        <CustomCursor />
+        <AuthProvider>
+          <AnimatedRoutes />
+        </AuthProvider>
+      </PerformanceProvider>
     </BrowserRouter>
   );
 }
