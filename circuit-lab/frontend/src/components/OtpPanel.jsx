@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import PowerButton from "./PowerButton";
 import { useAuth } from "../context/AuthContext";
+import { CheckIcon } from "./icons/SvgIcons";
 
 const RESEND_COOLDOWN = 30;
 const LENGTH = 6;
@@ -131,7 +132,13 @@ export default function OtpPanel({ email, onVerified, onBack }) {
       )}
 
       <PowerButton type="submit" status={status}>
-        {success ? "✓ Verified" : "Verify & continue"}
+        {success ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <CheckIcon size={16} strokeWidth={2.5} /> Verified
+          </span>
+        ) : (
+          "Verify & continue"
+        )}
       </PowerButton>
 
       <p style={{ color: "var(--text-dim)", fontSize: 13, marginTop: 18, textAlign: "center" }}>

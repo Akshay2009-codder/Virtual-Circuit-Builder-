@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import client from "../api/client";
 
 const POLL_MS = 30000;
 
 export default function NotificationBell() {
+  const navigate = useNavigate();
   const [invites, setInvites] = useState([]);
   const [open, setOpen] = useState(false);
   const [respondingId, setRespondingId] = useState(null);
@@ -78,11 +80,16 @@ export default function NotificationBell() {
                     </div>
                     <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                       <button
-                        onClick={() => respond(inv.id, "accept")}
+                        onClick={async () => {
+                          await respond(inv.id, "accept");
+                          setOpen(false);
+                          navigate(`/builder/${inv.project_id}`);
+                        }}
                         disabled={respondingId === inv.id}
                         style={styles.acceptBtn}
+                        title="Accept and immediately open in Builder"
                       >
-                        Accept
+                        Accept & Open
                       </button>
                       <button
                         onClick={() => respond(inv.id, "decline")}
