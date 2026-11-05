@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArduinoRuntime } from "../../utils/arduinoRuntime";
+import { PlayIcon, StopIcon, CloseIcon, AlertTriangleIcon } from "../icons/SvgIcons";
 
 const DEFAULT_SKETCH = `void setup() {
   pinMode(2, OUTPUT);
@@ -80,15 +81,26 @@ export default function ESP32CodeEditor({ node, onClose, onSaveCode, onLivePinsC
           <span style={{ fontWeight: 600, fontSize: 14 }}>{"</>"} {node.name} code</span>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             {!running ? (
-              <button onClick={handleRun} style={styles.runBtn}>▶ Run</button>
+              <button onClick={handleRun} style={styles.runBtn}>
+                <PlayIcon size={12} style={{ marginRight: 5 }} /> Run
+              </button>
             ) : (
-              <button onClick={handleStop} style={styles.stopBtn}>■ Stop</button>
+              <button onClick={handleStop} style={styles.stopBtn}>
+                <StopIcon size={12} style={{ marginRight: 5 }} /> Stop
+              </button>
             )}
-            <button onClick={onClose} style={styles.closeBtn}>✕</button>
+            <button onClick={onClose} style={styles.closeBtn} title="Close">
+              <CloseIcon size={14} />
+            </button>
           </div>
         </div>
 
-        {error && <div style={styles.errorBar}>⚠ {error}</div>}
+        {error && (
+          <div style={styles.errorBar}>
+            <AlertTriangleIcon size={14} style={{ marginRight: 6, verticalAlign: "middle" }} />
+            {error}
+          </div>
+        )}
 
         <textarea
           value={code}
