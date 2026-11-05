@@ -81,19 +81,28 @@ export default function ComponentPalette({ components, loading }) {
   });
 
   function renderCard(c) {
+    const catColor = CATEGORY_COLOR[c.category] || "var(--accent)";
     return (
       <div key={c.key} draggable onDragStart={(e) => onDragStart(e, c)}>
         <motion.div
           variants={itemVariants}
-          whileHover={{ scale: 1.03, borderColor: CATEGORY_COLOR[c.category], x: -2 }}
+          whileHover={{
+            scale: 1.025,
+            borderColor: catColor,
+            x: -2,
+            boxShadow: `0 4px 16px rgba(0,0,0,0.4), 0 0 10px ${catColor}33`,
+          }}
           whileTap={{ scale: 0.96, cursor: "grabbing" }}
           transition={{ duration: 0.15 }}
-          style={styles.item}
+          style={{
+            ...styles.item,
+            borderLeft: `3px solid ${catColor}`,
+          }}
         >
           <PartIcon category={c.category} partKey={c.key} size={30} />
           <div style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
             <span style={styles.itemName}>{c.name}</span>
-            <span style={{ ...styles.itemCategory, color: CATEGORY_COLOR[c.category] }}>{c.category}</span>
+            <span style={{ ...styles.itemCategory, color: catColor }}>{c.category}</span>
           </div>
         </motion.div>
       </div>
@@ -172,22 +181,28 @@ export default function ComponentPalette({ components, loading }) {
 
 const styles = {
   panel: {
-    width: 240,
+    width: 250,
     flexShrink: 0,
-    borderLeft: "1px solid var(--border)",
-    padding: "20px 16px",
+    background: "rgba(15, 23, 42, 0.78)",
+    backdropFilter: "blur(18px)",
+    WebkitBackdropFilter: "blur(18px)",
+    border: "1px solid rgba(56, 189, 248, 0.16)",
+    borderRadius: "var(--radius)",
+    boxShadow: "0 16px 36px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04)",
+    padding: "16px 14px",
     height: "100%",
     overflowY: "auto",
   },
   search: {
     width: "100%",
-    background: "var(--surface-2)",
-    border: "1px solid var(--border)",
+    background: "rgba(30, 41, 59, 0.65)",
+    border: "1px solid rgba(148, 163, 184, 0.2)",
     borderRadius: "var(--radius-sm)",
-    padding: "7px 10px",
-    color: "var(--text)",
-    fontSize: 12.5,
+    padding: "8px 12px",
+    color: "#f8fafc",
+    fontSize: "12.5px",
     outline: "none",
+    transition: "border-color 0.15s ease, box-shadow 0.15s ease",
   },
   categoryRow: {
     display: "flex",
@@ -196,8 +211,8 @@ const styles = {
     marginTop: 10,
   },
   categoryPill: {
-    background: "var(--surface-2)",
-    border: "1px solid var(--border)",
+    background: "rgba(30, 41, 59, 0.55)",
+    border: "1px solid rgba(148, 163, 184, 0.18)",
     borderRadius: 20,
     padding: "4px 10px",
     fontSize: 11,
@@ -205,10 +220,13 @@ const styles = {
     cursor: "pointer",
     fontFamily: "var(--font-display)",
     whiteSpace: "nowrap",
+    transition: "all 0.15s ease",
   },
   categoryPillActive: {
-    borderColor: "var(--primary)",
-    color: "var(--primary)",
+    borderColor: "var(--accent)",
+    color: "var(--accent)",
+    background: "rgba(56, 189, 248, 0.12)",
+    boxShadow: "0 0 10px rgba(56, 189, 248, 0.2)",
   },
   categoryCount: {
     opacity: 0.6,
@@ -222,14 +240,15 @@ const styles = {
   },
   item: {
     padding: "8px 10px",
-    background: "var(--surface-2)",
-    border: "1px solid var(--border)",
+    background: "linear-gradient(180deg, rgba(30, 41, 59, 0.55) 0%, rgba(15, 23, 42, 0.75) 100%)",
+    border: "1px solid rgba(148, 163, 184, 0.16)",
     borderRadius: "var(--radius-sm)",
     cursor: "grab",
     display: "flex",
     alignItems: "center",
     gap: 10,
     userSelect: "none",
+    boxShadow: "0 2px 6px rgba(0, 0, 0, 0.25)",
   },
   itemCategory: {
     fontFamily: "var(--font-display)",
