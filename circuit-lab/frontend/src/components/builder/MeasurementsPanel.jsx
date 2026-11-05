@@ -1,3 +1,5 @@
+import { LightbulbIcon } from "../icons/SvgIcons";
+
 const STATUS_LABEL = {
   complete: "Circuit complete",
   open: "Open circuit",
@@ -138,7 +140,9 @@ export default function MeasurementsPanel({ simResult, nodes, simRunning }) {
           <div style={styles.suggestionsWrap}>
             {simResult.suggestions.map((s, i) => (
               <div key={i} style={styles.suggestionRow}>
-                <span style={{ color: "var(--gold)" }}>💡</span>
+                <span style={{ color: "var(--gold)", display: "inline-flex", alignItems: "center" }}>
+                  <LightbulbIcon size={15} color="var(--gold)" />
+                </span>
                 <span>{s}</span>
               </div>
             ))}
@@ -153,8 +157,12 @@ const styles = {
   panel: {
     width: 300,
     flexShrink: 0,
-    borderLeft: "1px solid var(--border)",
-    background: "var(--surface)",
+    background: "rgba(15, 23, 42, 0.78)",
+    backdropFilter: "blur(18px)",
+    WebkitBackdropFilter: "blur(18px)",
+    border: "1px solid rgba(56, 189, 248, 0.16)",
+    borderRadius: "var(--radius)",
+    boxShadow: "0 16px 36px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04)",
     padding: "18px 16px",
     overflowY: "auto",
     display: "flex",
@@ -189,6 +197,7 @@ const styles = {
     borderRadius: 20,
     border: "1px solid",
     marginBottom: 8,
+    background: "rgba(30, 41, 59, 0.6)",
   },
   statusMessage: {
     fontSize: 12,
@@ -203,19 +212,20 @@ const styles = {
     marginBottom: 20,
   },
   summaryCell: {
-    background: "var(--surface-2)",
-    border: "1px solid var(--border)",
+    background: "rgba(30, 41, 59, 0.6)",
+    border: "1px solid rgba(148, 163, 184, 0.16)",
     borderRadius: "var(--radius-sm)",
     padding: "10px 12px",
     display: "flex",
     flexDirection: "column",
     gap: 2,
+    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.2)",
   },
   summaryValue: {
     fontFamily: "var(--font-display)",
     fontSize: 16,
     fontWeight: 700,
-    color: "var(--primary)",
+    color: "var(--accent)",
   },
   summaryLabel: {
     fontSize: 10.5,
@@ -240,10 +250,11 @@ const styles = {
     marginBottom: 8,
   },
   row: {
-    background: "var(--surface-2)",
-    border: "1px solid var(--border)",
+    background: "linear-gradient(180deg, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.7) 100%)",
+    border: "1px solid rgba(148, 163, 184, 0.15)",
     borderRadius: "var(--radius-sm)",
     padding: "9px 11px",
+    boxShadow: "0 2px 6px rgba(0, 0, 0, 0.2)",
   },
   rowTop: {
     display: "flex",
