@@ -109,6 +109,13 @@ class Project(db.Model):
     )
 
     def to_dict(self, viewer_id=None):
+        owner = User.query.get(self.user_id)
+        is_collab = (
+            viewer_id is not None
+            and int(viewer_id) != self.user_id
+            and ProjectCollaborator.query.filter_by(project_id=self.id, user_id=int(viewer_id)).first() is not None
+        )
+        collab_count = ProjectCollaborator.query.filter_by(project_id=self.id).count()
         return {
             "id": self.id,
             "name": self.name,
@@ -122,6 +129,11 @@ class Project(db.Model):
             "created_at": self.created_at.isoformat(),
             "updated_at": self.updated_at.isoformat(),
             "is_owner": (viewer_id is not None and int(viewer_id) == self.user_id),
+            "is_collaborator": is_collab,
+            "owner_id": self.user_id,
+            "owner_name": owner.name if owner else "Unknown",
+            "owner_username": owner.username if owner else "",
+            "collaborators_count": collab_count,
         }
 
     def to_community_dict(self, viewer_id=None):
@@ -164,6 +176,7 @@ class ProjectCollaborator(db.Model):
             "id": self.id,
             "user_id": self.user_id,
             "name": user.name if user else "Unknown",
+            "username": user.username if user else "",
             "email": user.email if user else "",
             "added_at": self.added_at.isoformat(),
         }
