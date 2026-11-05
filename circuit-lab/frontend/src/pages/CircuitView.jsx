@@ -3,10 +3,10 @@ import { useParams, Link } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import Scene3D from "../components/builder3d/Scene3D";
 import client from "../api/client";
+import { PlayIcon, HeartIcon, EyeIcon, ResultStatusIcon } from "../components/icons/SvgIcons";
 
 const noop = () => {};
 
-const RESULT_ICON = { complete: "✓", open: "⚠", short: "⚡", no_source: "ℹ", error: "✕" };
 const RESULT_STYLE = {
   complete: { background: "rgba(47,214,111,0.12)", color: "var(--primary)", borderColor: "var(--primary)" },
   open: { background: "rgba(255,201,77,0.12)", color: "var(--gold)", borderColor: "var(--gold)" },
@@ -130,17 +130,27 @@ export default function CircuitView() {
               style={styles.runBtn}
               title="Test-run this circuit - doesn't save or change anything"
             >
-              {simRunning ? "◐ Running…" : "▶ Run circuit"}
+              {simRunning ? (
+                "◐ Running…"
+              ) : (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <PlayIcon size={12} /> Run circuit
+                </span>
+              )}
             </button>
-            <button onClick={toggleLike} style={{ ...styles.likeBtn, color: stats?.liked_by_me ? "var(--danger)" : "var(--text-dim)" }}>
-              {stats?.liked_by_me ? "♥" : "♡"} {stats?.like_count ?? 0}
+            <button
+              onClick={toggleLike}
+              style={{ ...styles.likeBtn, color: stats?.liked_by_me ? "var(--danger)" : "var(--text-dim)", display: "inline-flex", alignItems: "center", gap: 5 }}
+            >
+              <HeartIcon size={14} filled={!!stats?.liked_by_me} color={stats?.liked_by_me ? "var(--danger)" : "var(--text-dim)"} />
+              <span>{stats?.like_count ?? 0}</span>
             </button>
           </div>
         </div>
 
         {simResult && (
           <div style={{ ...styles.resultBar, ...RESULT_STYLE[simResult.status] }}>
-            <span>{RESULT_ICON[simResult.status] || "ℹ"}</span>
+            <ResultStatusIcon status={simResult.status} size={15} />
             <span>{simResult.message}</span>
           </div>
         )}
@@ -162,7 +172,10 @@ export default function CircuitView() {
               poweredIds={simResult ? new Set(simResult.poweredIds) : null}
               readings={simResult?.readings || null}
             />
-            <div style={styles.viewBadge}>👁 Read-only — you can test-run this circuit, but not edit or save it</div>
+            <div style={styles.viewBadge}>
+              <EyeIcon size={14} style={{ marginRight: 6 }} />
+              Read-only — you can test-run this circuit, but not edit or save it
+            </div>
           </div>
 
           <div style={styles.sidebar}>
