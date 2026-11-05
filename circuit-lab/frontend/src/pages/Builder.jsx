@@ -8,7 +8,21 @@
     import BoardCodeEditor from "../components/builder/BoardCodeEditor";
     import MeasurementsPanel from "../components/builder/MeasurementsPanel";
     import client from "../api/client";
-    import { DEFAULT_COMPONENT_PINS, getWireAutoColor } from "../constants/defaultComponentPins";
+    import { DEFAULT_COMPONENT_PINS, getWireAutoColor, getResolvedPins } from "../constants/defaultComponentPins";
+    import { WORKBENCH_THEMES } from "../constants/themePalette";
+    
+    import {
+      UsersIcon,
+      RotateCwIcon,
+      GlobeIcon,
+      LockIcon,
+      PlayIcon,
+      CheckIcon,
+      CloseIcon,
+      UndoIcon,
+      RedoIcon,
+      ResultStatusIcon,
+    } from "../components/icons/SvgIcons";
 
     let idCounter = 1;
     const nextId = () => `n${idCounter++}`;
@@ -22,6 +36,7 @@
       const sharedState = location.state?.fromShared ? location.state : null;
       const wrapperRef = useRef(null);
       const cameraRef = useRef(null);
+      
 
       const [nodes, setNodes] = useState([]);
       const [edges, setEdges] = useState([]);
@@ -41,7 +56,38 @@
       const [shareOpen, setShareOpen] = useState(false);
       const [isPublic, setIsPublic] = useState(false);
       const [publishing, setPublishing] = useState(false);
+      const [projectData, setProjectData] = useState(null);
+      const [syncing, setSyncing] = useState(false);
       const [isDropTarget, setIsDropTarget] = useState(false);
+
+      // 3D Workbench theme palette state
+      const [workbenchThemeKey, setWorkbenchThemeKey] = useState("esd_blue");
+      const [showThemeMenu, setShowThemeMenu] = useState(false);
+      const themeMenuRef = useRef(null);
+      const currentTheme = WORKBENCH_THEMES[workbenchThemeKey] || WORKBENCH_THEMES.esd_blue;
+
+      function handleThemeChange(key) {
+        if (WORKBENCH_THEMES[key]) {
+          setWorkbenchThemeKey(key);
+        }
+      }
+
+      // Close workbench theme dropdown on outside click
+      useEffect(() => {
+        function handleClickOutside(event) {
+          if (themeMenuRef.current && !themeMenuRef.current.contains(event.target)) {
+            setShowThemeMenu(false);
+          }
+        }
+        if (showThemeMenu) {
+          document.addEventListener("mousedown", handleClickOutside);
+        }
+        return () => {
+          document.removeEventListener("mousedown", handleClickOutside);
+        };
+      }, [showThemeMenu]);
+
+      
 
       // Which board (ESP32 etc) has its code editor open, if any
       const [codeEditorNodeId, setCodeEditorNodeId] = useState(null);
@@ -77,16 +123,18 @@
           setLoading(false);
           return;
         }
+        setProjectId(Number(id));
         client
           .get(`/projects/${id}`)
           .then((res) => {
             const p = res.data.project;
+            setProjectData(p);
             setProjectName(p.name);
             setDescription(p.description || "");
             setIsPublic(!!p.is_public);
             if (p.description) setShowDetails(true);
-            setNodes(p.circuit_json.nodes || []);
-            setEdges(p.circuit_json.edges || []);
+            setNodes(p.circuit_json?.nodes || []);
+            setEdges(p.circuit_json?.edges || []);
           })
           .catch(() => {
             setProjectName("Couldn't load this circuit");
@@ -96,6 +144,12 @@
           .finally(() => setLoading(false));
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [id]);
+
+      useEffect(() => {
+        if (location.state?.openShare) {
+          setShareOpen(true);
+        }
+      }, [location.state]);
 
       // any edit invalidates the last simulation result
       useEffect(() => {
@@ -143,6 +197,11 @@
         function onKeyDown(e) {
           const tag = document.activeElement?.tagName;
           if (tag === "INPUT" || tag === "TEXTAREA") return; // don't hijack text field undo
+          if (e.key === "Escape") {
+            e.preventDefault();
+            setSelectedTerminal(null);
+            return;
+          }
           if (!(e.ctrlKey || e.metaKey)) return;
           if (e.key.toLowerCase() === "z" && !e.shiftKey) {
             e.preventDefault();
@@ -208,11 +267,15 @@
         setDraggingId(nodeId);
       }
       function handleDragMove(nodeId, x, z) {
-        setNodes((nds) =>
-          nds.map((n) =>
-            n.id === nodeId ? { ...n, x: Math.round(x / 0.25) * 0.25, z: Math.round(z / 0.25) * 0.25 } : n
-          )
-        );
+        const newX = Math.round(x / 0.25) * 0.25;
+        const newZ = Math.round(z / 0.25) * 0.25;
+        setNodes((nds) => {
+          const target = nds.find((n) => n.id === nodeId);
+          if (target && target.x === newX && target.z === newZ) return nds;
+          return nds.map((n) =>
+            n.id === nodeId ? { ...n, x: newX, z: newZ } : n
+          );
+        });
       }
       function handleDragEnd() {
         setDraggingId(null);
@@ -236,6 +299,10 @@
         setNodes((nds) => nds.map((n) => (n.id === nodeId ? { ...n, on: !(n.on !== false) } : n)));
       }
 
+      function handleCancelWire() {
+        setSelectedTerminal(null);
+      }
+
       function handleTerminalClick(nodeId, terminal) {
         if (!selectedTerminal) {
           setSelectedTerminal({ nodeId, terminal });
@@ -246,12 +313,17 @@
           return;
         }
         if (selectedTerminal.nodeId === nodeId) {
-          setSelectedTerminal({ nodeId, terminal }); // switch to the other terminal on the same part
-          return;
+          const node = nodes.find((n) => n.id === nodeId);
+          const pins = getResolvedPins(node);
+          if (pins.length <= 2) {
+            setSelectedTerminal({ nodeId, terminal }); // switch to other terminal on 2-pin part
+            return;
+          }
         }
         pushHistory();
         const srcNode = nodes.find((n) => n.id === selectedTerminal.nodeId);
-        const pin = srcNode?.pins?.find((p) => p.terminal === selectedTerminal.terminal);
+        const pins = getResolvedPins(srcNode);
+        const pin = pins?.find((p) => p.terminal === selectedTerminal.terminal);
         const autoColor = pin ? getWireAutoColor(pin.role, pin.label) : activeWireColor;
 
         setEdges((eds) =>
@@ -267,18 +339,21 @@
         setSelectedTerminal(null);
       }
 
-      async function handleSave() {
+      async function handleSave(options = {}) {
+        const { openShareAfter = false } = options;
         setSaveState("saving");
         const circuit_json = { nodes, edges };
         try {
           let pid = projectId;
           if (pid) {
-            await client.put(`/projects/${pid}`, { name: projectName, description, circuit_json });
+            const res = await client.put(`/projects/${pid}`, { name: projectName, description, circuit_json });
+            if (res.data?.project) setProjectData(res.data.project);
           } else {
             const res = await client.post("/projects", { name: projectName, description, circuit_json });
             pid = res.data.project.id;
             setProjectId(pid);
-            navigate(`/builder/${pid}`, { replace: true });
+            setProjectData(res.data.project);
+            navigate(`/builder/${pid}`, { replace: true, state: openShareAfter ? { openShare: true } : undefined });
           }
           setSaveState("saved");
           setTimeout(() => setSaveState("idle"), 1500);
@@ -287,6 +362,38 @@
           setSaveState("error");
           setTimeout(() => setSaveState("idle"), 1500);
           return null;
+        }
+      }
+
+      async function handleShareClick() {
+        if (projectId) {
+          setShareOpen(true);
+          return;
+        }
+        const pid = await handleSave({ openShareAfter: true });
+        if (pid) {
+          setShareOpen(true);
+        }
+      }
+
+      async function handleSync() {
+        if (!projectId) return;
+        setSyncing(true);
+        try {
+          const res = await client.get(`/projects/${projectId}`);
+          const p = res.data.project;
+          setProjectData(p);
+          setProjectName(p.name);
+          setDescription(p.description || "");
+          setIsPublic(!!p.is_public);
+          setNodes(p.circuit_json?.nodes || []);
+          setEdges(p.circuit_json?.edges || []);
+          setSaveState("saved");
+          setTimeout(() => setSaveState("idle"), 1200);
+        } catch (err) {
+          console.error("Failed to sync project:", err);
+        } finally {
+          setSyncing(false);
         }
       }
 
@@ -357,10 +464,14 @@
           <style>{GLOBAL_CSS}</style>
           <AppShell>
             <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 65px)", position: "relative" }}>
-              {/* Ambient background glow - a very low-opacity radial wash behind
-                  the whole shell so floating panels have something to sit
-                  "above" instead of a flat single-color page. */}
-              <div className="cl-ambient-bg" />
+              {/* Dynamic ambient background glow tuned to current workbench theme */}
+              <div
+                className="cl-ambient-bg"
+                style={{
+                  background: `radial-gradient(ellipse 65% 50% at 20% 0%, ${currentTheme.glowColor}, transparent 65%),
+                               radial-gradient(ellipse 55% 45% at 95% 95%, ${currentTheme.glowColor}, transparent 60%)`,
+                }}
+              />
 
               <div style={styles.toolbar} className="cl-toolbar">
                 <div style={{ display: "flex", alignItems: "center", gap: 16, flex: 1, minWidth: 0 }}>
@@ -385,25 +496,85 @@
                     <span className="cl-stat-dot" />
                     {nodes.length} components · {edges.length} connections
                   </span>
+                  {projectData?.is_collaborator && (
+                    <span style={styles.teamBadge} title={`Owned by ${projectData.owner_name} (@${projectData.owner_username})`}>
+                      <UsersIcon size={13} style={{ marginRight: 5 }} /> Team Circuit · @{projectData.owner_username}
+                    </span>
+                  )}
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <SaveStatus state={saveState} />
                   <PowerIndicator status={simResult?.status} running={simRunning} />
+
+                  {/* Workbench Theme Switcher Popover */}
+                  <div style={{ position: "relative" }} ref={themeMenuRef}>
+                    <button
+                      onClick={() => setShowThemeMenu((s) => !s)}
+                      style={styles.themeBtn}
+                      className="cl-btn cl-btn-ghost"
+                      title="Customize 3D Workbench Theme"
+                    >
+                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: currentTheme.sectionColor, display: "inline-block" }} />
+                      <span style={{ fontWeight: 600 }}>{currentTheme.name}</span>
+                      <span style={{ fontSize: 10, opacity: 0.7 }}>▾</span>
+                    </button>
+                    {showThemeMenu && (
+                      <div className="cl-theme-dropdown">
+                        <div className="cl-theme-dropdown-header">
+                          <span>Workbench Theme</span>
+                        </div>
+                        {Object.values(WORKBENCH_THEMES).map((th) => {
+                          const isSelected = th.id === workbenchThemeKey;
+                          return (
+                            <button
+                              key={th.id}
+                              onClick={() => {
+                                handleThemeChange(th.id);
+                                setShowThemeMenu(false);
+                              }}
+                              className={`cl-theme-option ${isSelected ? "cl-theme-option-active" : ""}`}
+                            >
+                              <div
+                                className="cl-theme-swatch"
+                                style={{
+                                  background: th.matColor,
+                                  borderColor: th.sectionColor,
+                                  boxShadow: isSelected ? `0 0 10px ${th.sectionColor}88` : "none",
+                                }}
+                              >
+                                <div style={{ width: 6, height: 6, borderRadius: "50%", background: th.sectionColor }} />
+                              </div>
+                              <div style={{ display: "flex", flexDirection: "column", textAlign: "left", flex: 1, minWidth: 0 }}>
+                                <span style={{ fontSize: 12.5, fontWeight: 600, color: isSelected ? th.accentHex : "#f8fafc" }}>
+                                  {th.name}
+                                </span>
+                                <span style={{ fontSize: 10.5, color: "#94a3b8" }}>{th.description}</span>
+                              </div>
+                              {isSelected && <CheckIcon size={14} color={th.accentHex} strokeWidth={2.5} />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   <button
                     onClick={handleUndo}
                     disabled={past.length === 0}
                     style={{ ...styles.shareBtn, opacity: past.length === 0 ? 0.4 : 1 }}
                     title="Undo (Ctrl+Z)"
+                    className="cl-btn cl-btn-ghost"
                   >
-                    ↶ Undo
+                    <UndoIcon size={13} style={{ marginRight: 4 }} /> Undo
                   </button>
                   <button
                     onClick={handleRedo}
                     disabled={future.length === 0}
                     style={{ ...styles.shareBtn, opacity: future.length === 0 ? 0.4 : 1 }}
                     title="Redo (Ctrl+Y)"
+                    className="cl-btn cl-btn-ghost"
                   >
-                    ↷ Redo
+                    <RedoIcon size={13} style={{ marginRight: 4 }} /> Redo
                   </button>
                   <button onClick={handleSave} style={styles.saveBtn} className="cl-btn cl-btn-save">
                     Save circuit
@@ -414,16 +585,34 @@
                     disabled={simRunning}
                     className={`cl-btn cl-btn-run ${simRunning ? "cl-btn-run-active" : "cl-btn-run-pulse"}`}
                   >
-                    <span className={`cl-run-icon ${simRunning ? "cl-spin" : ""}`}>{simRunning ? "◐" : "▶"}</span>
+                    <span className={`cl-run-icon ${simRunning ? "cl-spin" : ""}`}>
+                      {simRunning ? "◐" : <PlayIcon size={12} />}
+                    </span>
                     {simRunning ? "Running…" : "Run circuit"}
                   </button>
+                  {projectId && (
+                    <button
+                      onClick={handleSync}
+                      disabled={syncing}
+                      style={styles.syncBtn}
+                      title="Fetch latest circuit updates saved by teammates"
+                      className="cl-btn cl-btn-ghost"
+                    >
+                      <span className={syncing ? "cl-spin" : ""} style={{ display: "inline-flex", alignItems: "center" }}>
+                        <RotateCwIcon size={13} />
+                      </span>{" "}
+                      {syncing ? "Syncing…" : "Sync"}
+                    </button>
+                  )}
                   <button
-                    onClick={() => (projectId ? setShareOpen(true) : handleSave().then(() => setShareOpen(true)))}
+                    onClick={handleShareClick}
                     style={styles.shareBtn}
-                    title={projectId ? "Share with teammates" : "Save first, then share"}
+                    title={projectId ? "Share circuit with team by username" : "Save circuit, then share with team"}
                     className="cl-btn cl-btn-ghost"
                   >
-                    👥 Share
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                      <UsersIcon size={13} /> Team {projectData?.collaborators_count ? `(${projectData.collaborators_count})` : "Share"}
+                    </span>
                   </button>
                   <button
                     onClick={handleTogglePublic}
@@ -436,7 +625,15 @@
                     title={isPublic ? "Visible in the community gallery - click to make private" : "Publish to the community gallery"}
                     className={`cl-btn cl-btn-ghost ${isPublic ? "cl-btn-public" : ""}`}
                   >
-                    {isPublic ? "🌐 Public" : "🔒 Private"}
+                    {isPublic ? (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        <GlobeIcon size={13} /> Public
+                      </span>
+                    ) : (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        <LockIcon size={13} /> Private
+                      </span>
+                    )}
                   </button>
                 </div>
               </div>
@@ -470,28 +667,22 @@
                   <span className="cl-corner cl-corner-br" />
                   <div className="cl-bench-scanline" />
 
-                  {/* Hint bar - now a small floating pill anchored to the bench
-                      itself instead of a full-width flat strip pinned above it.
-                      Reads as a HUD element over the viewport, not another row
-                      stacked in the page's document flow. */}
+                  {/* Hint bar HUD */}
                   <div className="cl-hint-pill">
-                    <span className="cl-hint-dot" />
+                    <span className="cl-hint-dot" style={{ background: currentTheme.sectionColor, boxShadow: `0 0 6px ${currentTheme.sectionColor}` }} />
                     Drag a part onto the board · drag to move · click two terminals to wire · double-click for name ·{" "}
                     {"</>"} on a board for code · drag empty space to orbit
                   </div>
 
-                  {/* Result toast - floats over the top-center of the viewport
-                      instead of docking as a full-width bar between the toolbar
-                      and the bench. Feels like a HUD readout from the
-                      simulation, not another flat divider in the page. */}
+                  {/* Result toast - floats over the top-center of the viewport */}
                   {simResult && (
                     <div
                       key={simResult.status + (simResult.message || "")}
                       style={{ ...styles.resultToast, ...RESULT_STYLE[simResult.status] }}
                       className={`cl-result-toast ${simResult.status === "short" ? "cl-result-alert" : ""}`}
                     >
-                      <span className={simResult.status === "complete" ? "cl-icon-pop" : ""}>
-                        {RESULT_ICON[simResult.status] || "ℹ"}
+                      <span className={simResult.status === "complete" ? "cl-icon-pop" : ""} style={{ display: "inline-flex", alignItems: "center" }}>
+                        <ResultStatusIcon status={simResult.status} size={15} />
                       </span>
                       <span>{simResult.message}</span>
                     </div>
@@ -557,12 +748,14 @@
                       onToggle={handleToggle}
                       onOpenCode={(nodeId) => setCodeEditorNodeId(nodeId)}
                       selectedTerminal={selectedTerminal}
+                      onCancelWire={handleCancelWire}
                       onRemove={handleRemove}
                       onRemoveEdge={handleRemoveEdge}
                       activeWireColor={activeWireColor}
                       cameraRef={cameraRef}
                       poweredIds={simResult ? new Set(simResult.poweredIds) : null}
                       readings={simResult?.readings || null}
+                      workbenchTheme={currentTheme}
                     />
                   )}
 
@@ -596,7 +789,17 @@
             />
           )}
 
-          <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} projectId={projectId} />
+          <ShareModal
+            open={shareOpen}
+            onClose={() => setShareOpen(false)}
+            projectId={projectId}
+            projectData={projectData}
+            onCollaboratorsChange={() => {
+              if (projectId) {
+                client.get(`/projects/${projectId}`).then((r) => setProjectData(r.data.project));
+              }
+            }}
+          />
         </>
       );
     }
@@ -605,9 +808,16 @@
       if (state === "idle") return null;
       const label = { saving: "Saving…", saved: "Saved", error: "Couldn't save" }[state];
       const color = state === "error" ? "var(--danger)" : "var(--primary)";
-      const icon = { saving: "○", saved: "✓", error: "✕" }[state];
+      const icon =
+        state === "saving" ? (
+          <RotateCwIcon size={12} />
+        ) : state === "saved" ? (
+          <CheckIcon size={12} strokeWidth={2.5} />
+        ) : (
+          <CloseIcon size={12} />
+        );
       return (
-        <span className="mono cl-save-status" style={{ fontSize: 12, color }}>
+        <span className="mono cl-save-status" style={{ fontSize: 12, color, display: "inline-flex", alignItems: "center", gap: 5 }}>
           <span className={state === "saving" ? "cl-spin-slow" : "cl-icon-pop"}>{icon}</span>
           {label}
         </span>
@@ -638,14 +848,6 @@
       );
     }
 
-    const RESULT_ICON = {
-      complete: "✓",
-      open: "⚠",
-      short: "⚡",
-      no_source: "ℹ",
-      error: "✕",
-    };
-
     const RESULT_STYLE = {
       complete: { color: "var(--primary)", borderColor: "var(--primary)" },
       open: { color: "var(--gold)", borderColor: "var(--gold)" },
@@ -661,32 +863,32 @@
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        margin: "14px 16px 0",
-        padding: "12px 20px",
+        margin: "12px 16px 0",
+        padding: "10px 18px",
         borderRadius: "var(--radius)",
-        border: "1px solid var(--border-bright)",
-        background: "color-mix(in srgb, var(--surface) 88%, transparent)",
-        backdropFilter: "blur(16px)",
-        WebkitBackdropFilter: "blur(16px)",
-        boxShadow: "0 10px 30px -8px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.02) inset",
+        border: "1px solid rgba(56, 189, 248, 0.16)",
+        background: "rgba(15, 23, 42, 0.8)",
+        backdropFilter: "blur(20px)",
+        WebkitBackdropFilter: "blur(20px)",
+        boxShadow: "0 12px 32px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05)",
         gap: 16,
       },
       nameInput: {
         background: "transparent",
         border: "none",
         color: "var(--text)",
-        fontSize: 16,
+        fontSize: 15.5,
         fontWeight: 600,
         outline: "none",
         fontFamily: "var(--font-body)",
         minWidth: 160,
       },
       detailsToggle: {
-        background: "transparent",
-        border: "1px solid var(--border-bright)",
+        background: "rgba(30, 41, 59, 0.55)",
+        border: "1px solid rgba(148, 163, 184, 0.2)",
         color: "var(--text-dim)",
         borderRadius: "var(--radius-sm)",
-        padding: "5px 12px",
+        padding: "6px 12px",
         fontSize: 12,
         cursor: "pointer",
         flexShrink: 0,
@@ -700,45 +902,90 @@
         alignItems: "center",
         gap: 6,
       },
+      themeBtn: {
+        background: "rgba(30, 41, 59, 0.65)",
+        border: "1px solid rgba(148, 163, 184, 0.22)",
+        color: "var(--text)",
+        borderRadius: "var(--radius-sm)",
+        padding: "6px 12px",
+        fontSize: 12.5,
+        cursor: "pointer",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+      },
       saveBtn: {
-        background: "var(--primary)",
-        color: "#062011",
+        background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+        color: "#ffffff",
         border: "none",
         borderRadius: "var(--radius-sm)",
-        padding: "8px 18px",
-        fontSize: 13.5,
+        padding: "7px 16px",
+        fontSize: 13,
         fontWeight: 600,
         cursor: "pointer",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        boxShadow: "0 2px 10px rgba(16, 185, 129, 0.35)",
       },
       runBtn: {
-        background: "transparent",
-        color: "var(--accent)",
-        border: "1.5px solid var(--accent)",
+        background: "linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)",
+        color: "#ffffff",
+        border: "none",
         borderRadius: "var(--radius-sm)",
         padding: "7px 16px",
-        fontSize: 13.5,
+        fontSize: 13,
         fontWeight: 600,
         cursor: "pointer",
         display: "inline-flex",
         alignItems: "center",
         gap: 8,
+        boxShadow: "0 2px 12px rgba(14, 165, 233, 0.4)",
       },
-      shareBtn: {
-        background: "transparent",
-        color: "var(--text-dim)",
-        border: "1.5px solid var(--border-bright)",
+      teamBadge: {
+        background: "rgba(56, 178, 248, 0.12)",
+        color: "var(--accent)",
+        border: "1px solid rgba(56, 178, 248, 0.3)",
         borderRadius: "var(--radius-sm)",
-        padding: "7px 14px",
-        fontSize: 13,
+        padding: "4px 10px",
+        fontSize: 12,
+        fontWeight: 600,
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+      },
+      syncBtn: {
+        background: "rgba(30, 41, 59, 0.6)",
+        color: "var(--text-dim)",
+        border: "1px solid rgba(148, 163, 184, 0.2)",
+        borderRadius: "var(--radius-sm)",
+        padding: "6px 12px",
+        fontSize: 12.5,
         fontWeight: 600,
         cursor: "pointer",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+      },
+      shareBtn: {
+        background: "rgba(30, 41, 59, 0.6)",
+        color: "var(--text-dim)",
+        border: "1px solid rgba(148, 163, 184, 0.2)",
+        borderRadius: "var(--radius-sm)",
+        padding: "6px 12px",
+        fontSize: 12.5,
+        fontWeight: 600,
+        cursor: "pointer",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
       },
       publishBtn: {
-        background: "transparent",
-        border: "1.5px solid",
+        background: "rgba(30, 41, 59, 0.6)",
+        border: "1px solid rgba(148, 163, 184, 0.2)",
         borderRadius: "var(--radius-sm)",
-        padding: "7px 14px",
-        fontSize: 13,
+        padding: "6px 12px",
+        fontSize: 12.5,
         fontWeight: 600,
         cursor: "pointer",
       },
@@ -749,12 +996,12 @@
         padding: "9px 18px",
         borderRadius: 999,
         border: "1px solid",
-        background: "color-mix(in srgb, var(--surface) 85%, transparent)",
-        backdropFilter: "blur(14px)",
-        WebkitBackdropFilter: "blur(14px)",
+        background: "rgba(15, 23, 42, 0.88)",
+        backdropFilter: "blur(16px)",
+        WebkitBackdropFilter: "blur(16px)",
         fontSize: 12.5,
         fontWeight: 500,
-        boxShadow: "0 12px 28px -8px rgba(0,0,0,0.55)",
+        boxShadow: "0 12px 28px -8px rgba(0,0,0,0.6)",
       },
       detailsBar: {
         position: "relative",
@@ -762,16 +1009,16 @@
         margin: "10px 16px 0",
         padding: "10px 20px",
         borderRadius: "var(--radius)",
-        border: "1px solid var(--border)",
-        background: "color-mix(in srgb, var(--surface) 88%, transparent)",
+        border: "1px solid rgba(56, 189, 248, 0.16)",
+        background: "rgba(15, 23, 42, 0.8)",
         backdropFilter: "blur(16px)",
         WebkitBackdropFilter: "blur(16px)",
         boxShadow: "0 8px 20px -8px rgba(0,0,0,0.4)",
       },
       descInput: {
         width: "100%",
-        background: "var(--surface-2)",
-        border: "1px solid var(--border)",
+        background: "rgba(30, 41, 59, 0.65)",
+        border: "1px solid rgba(148, 163, 184, 0.2)",
         borderRadius: "var(--radius-sm)",
         padding: "8px 12px",
         color: "var(--text)",
@@ -848,7 +1095,7 @@
       position: absolute;
       left: 0; right: 0; bottom: -3px;
       height: 2px;
-      background: var(--primary);
+      background: var(--accent);
       border-radius: 2px;
       transform: scaleX(0);
       transform-origin: left;
@@ -874,26 +1121,138 @@
     .cl-btn:disabled { opacity: 0.6; cursor: default; transform: none; }
 
     .cl-btn-save:hover:not(:disabled) {
-      box-shadow: 0 4px 14px rgba(47, 214, 111, 0.35);
+      box-shadow: 0 4px 18px rgba(16, 185, 129, 0.55) !important;
+      transform: translateY(-1px);
     }
 
     .cl-btn-ghost:hover:not(:disabled) {
-      border-color: var(--primary);
-      color: var(--primary) !important;
+      border-color: #38bdf8 !important;
+      color: #38bdf8 !important;
+      background: rgba(30, 41, 59, 0.85) !important;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
     }
 
     .cl-btn-run:hover:not(:disabled) {
-      box-shadow: 0 4px 16px rgba(255, 190, 90, 0.25);
-      background: rgba(255, 190, 90, 0.08);
+      box-shadow: 0 4px 20px rgba(14, 165, 233, 0.6) !important;
+      transform: translateY(-1px);
     }
     .cl-btn-run-pulse { animation: cl-run-pulse 2.6s ease-in-out infinite; }
-    .cl-btn-run-active { border-color: var(--accent); opacity: 0.9; }
+    .cl-btn-run-active { opacity: 0.95; }
     .cl-run-icon { display: inline-block; font-size: 11px; }
     .cl-spin { animation: cl-spin 0.9s linear infinite; display: inline-block; }
     .cl-spin-slow { animation: cl-spin 1.1s linear infinite; display: inline-block; }
 
     .cl-btn-public {
-      box-shadow: 0 0 0 3px rgba(47, 214, 111, 0.1);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+      border-color: var(--primary) !important;
+      color: var(--primary) !important;
+    }
+
+    /* Floating Wire HUD */
+    .cl-wire-hud {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .cl-wire-hud-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-family: var(--font-display);
+    }
+    .cl-wire-swatches {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .cl-wire-dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+      outline: none;
+      padding: 0;
+    }
+    .cl-wire-dot:hover {
+      transform: scale(1.22);
+    }
+    .cl-wire-dot-active {
+      transform: scale(1.25);
+      border-color: #ffffff !important;
+    }
+
+    /* Workbench Theme Dropdown */
+    .cl-theme-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      z-index: 100;
+      width: 270px;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: var(--radius);
+      box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      animation: cl-fade-slide-down-block 0.18s ease;
+    }
+    .cl-theme-dropdown-header {
+      padding: 8px 10px 4px;
+      font-size: 10.5px;
+      font-family: var(--font-display);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+    }
+    .cl-theme-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+      width: 100%;
+    }
+    .cl-theme-option:hover {
+      background: rgba(30, 41, 59, 0.7);
+      border-color: rgba(148, 163, 184, 0.2);
+    }
+    .cl-theme-option-active {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .cl-theme-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1.5px solid;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
 
     .cl-save-status {
@@ -908,22 +1267,28 @@
     .cl-textarea { transition: border-color 0.15s ease, box-shadow 0.15s ease; }
     .cl-textarea:focus { border-color: var(--primary) !important; box-shadow: 0 0 0 3px rgba(47, 214, 111, 0.08); }
 
-    /* Floating hint pill - anchored to the bottom-left of the viewport as a
-       HUD readout, not a full-width strip stacked in the page flow. */
+    /* Floating hint pill */
+    .cl-hint-pill-wiring {
+      border-color: var(--primary) !important;
+      background: color-mix(in srgb, var(--surface) 92%, transparent) !important;
+      color: var(--text) !important;
+      box-shadow: 0 10px 28px -6px rgba(16, 185, 129, 0.4) !important;
+      animation: cl-fade-in 0.2s ease;
+    }
     .cl-hint-pill {
       position: absolute;
       left: 14px;
       bottom: 14px;
       z-index: 4;
-      max-width: calc(100% - 28px);
+      max-width: calc(100% - 340px);
       padding: 7px 14px;
       border-radius: 999px;
-      border: 1px solid var(--border-bright);
-      background: color-mix(in srgb, var(--surface) 78%, transparent);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      color: var(--text-faint);
-      font-size: 11px;
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #94a3b8;
+      font-size: 11.5px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -933,8 +1298,7 @@
       box-shadow: 0 10px 24px -10px rgba(0,0,0,0.55);
     }
     .cl-hint-dot {
-      width: 5px; height: 5px; border-radius: 50%;
-      background: var(--text-faint);
+      width: 6px; height: 6px; border-radius: 50%;
       flex-shrink: 0;
     }
 
@@ -949,7 +1313,7 @@
     }
     .cl-result-alert { animation: cl-fade-slide-down 0.3s cubic-bezier(0.4, 0, 0.2, 1), cl-shake 0.4s ease 0.3s; }
 
-    .cl-drop-target { box-shadow: inset 0 0 0 2px rgba(47, 214, 111, 0.35); transition: box-shadow 0.15s ease; }
+    .cl-drop-target { box-shadow: inset 0 0 0 2px rgba(56, 189, 248, 0.45); transition: box-shadow 0.15s ease; }
 
     .cl-loading-overlay {
       position: absolute;
@@ -959,14 +1323,14 @@
       align-items: center;
       justify-content: center;
       gap: 12px;
-      color: var(--text-faint);
+      color: #94a3b8;
       font-size: 12px;
       animation: cl-fade-in 0.2s ease;
     }
     .cl-loading-spinner {
       width: 22px; height: 22px;
       border-radius: 50%;
-      border: 2px solid var(--border-bright);
+      border: 2px solid rgba(148, 163, 184, 0.2);
       border-top-color: var(--primary);
       animation: cl-spin 0.7s linear infinite;
     }
@@ -980,10 +1344,10 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px 4px 8px;
+      padding: 5px 12px;
       border-radius: 999px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.2);
     }
     .cl-led {
       width: 8px; height: 8px;
@@ -992,30 +1356,28 @@
       box-shadow: 0 0 0 rgba(0,0,0,0);
       transition: background 0.25s ease, box-shadow 0.25s ease;
     }
-    .cl-led-on { box-shadow: 0 0 6px 2px var(--led-color), 0 0 1px var(--led-color); }
-    .cl-led-amber { box-shadow: 0 0 5px 2px var(--led-color); animation: cl-led-blink 1.6s ease-in-out infinite; }
-    .cl-led-short { box-shadow: 0 0 6px 2px var(--led-color); animation: cl-led-blink 0.35s ease-in-out infinite; }
-    .cl-led-testing { box-shadow: 0 0 4px 1px var(--led-color); animation: cl-led-blink 0.6s ease-in-out infinite; }
+    .cl-led-on { box-shadow: 0 0 8px 2px var(--led-color), 0 0 2px #fff; }
+    .cl-led-amber { box-shadow: 0 0 6px 2px var(--led-color); animation: cl-led-blink 1.6s ease-in-out infinite; }
+    .cl-led-short { box-shadow: 0 0 8px 2px var(--led-color); animation: cl-led-blink 0.35s ease-in-out infinite; }
+    .cl-led-testing { box-shadow: 0 0 6px 1px var(--led-color); animation: cl-led-blink 0.6s ease-in-out infinite; }
     .cl-led-dim { box-shadow: none; }
     .cl-power-label {
       font-size: 10.5px;
       font-family: var(--font-display);
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--text-faint);
+      color: var(--text-dim);
       white-space: nowrap;
     }
 
-    /* Bench viewport - now a proper elevated panel (rounded, shadowed,
-       floating on its own margin) instead of a flat edge-to-edge rectangle
-       glued directly to the toolbar and side panels. */
+    /* Bench viewport */
     .cl-bench {
       position: relative;
       z-index: 1;
       overflow: hidden;
       border-radius: var(--radius);
       border: 1px solid var(--border);
-      box-shadow: 0 20px 50px -20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+      box-shadow: 0 20px 50px -20px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.03);
     }
     .cl-bench-grid {
       position: absolute;
@@ -1034,13 +1396,13 @@
       inset: 0;
       pointer-events: none;
       z-index: 2;
-      box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.35);
+      box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.45);
     }
     .cl-corner {
       position: absolute;
       width: 22px; height: 22px;
       border-color: var(--border-bright);
-      opacity: 0.6;
+      opacity: 0.8;
       pointer-events: none;
       z-index: 3;
       transition: border-color 0.2s ease, opacity 0.2s ease;
