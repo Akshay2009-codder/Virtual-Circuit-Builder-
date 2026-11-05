@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import client from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
+import { SlidersIcon, LockIcon, AlertTriangleIcon, CheckIcon } from "../../components/icons/SvgIcons";
 
 export default function AdminSettings() {
   const { user } = useAuth();
@@ -105,7 +106,7 @@ export default function AdminSettings() {
         <div style={styles.panel}>
           <div style={styles.panelHeader}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 16 }}>🎛️</span>
+              <SlidersIcon size={18} color="var(--primary)" />
               <h2 style={styles.panelTitle}>Platform Feature Toggles</h2>
             </div>
             {savingSettings && <span style={styles.savingBadge}>Saving…</span>}
@@ -190,7 +191,7 @@ export default function AdminSettings() {
         <div style={styles.panel}>
           <div style={styles.panelHeader}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 16 }}>🔒</span>
+              <LockIcon size={18} color="#2fd66f" />
               <h2 style={styles.panelTitle}>Super Admin Security</h2>
             </div>
           </div>
@@ -218,8 +219,16 @@ export default function AdminSettings() {
                 Change Super Admin Password
               </h3>
 
-              {passwordError && <div style={styles.errorText}>⚠️ {passwordError}</div>}
-              {passwordSuccess && <div style={styles.successText}>✓ {passwordSuccess}</div>}
+              {passwordError && (
+                <div style={styles.errorText}>
+                  <AlertTriangleIcon size={14} style={{ marginRight: 6 }} /> {passwordError}
+                </div>
+              )}
+              {passwordSuccess && (
+                <div style={styles.successText}>
+                  <CheckIcon size={14} style={{ marginRight: 6 }} /> {passwordSuccess}
+                </div>
+              )}
 
               <div>
                 <label style={styles.label}>Current Password *</label>

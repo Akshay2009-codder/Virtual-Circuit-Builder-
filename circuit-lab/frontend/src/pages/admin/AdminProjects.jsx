@@ -4,6 +4,15 @@ import { timeAgo } from "../../utils/timeAgo";
 import ConfirmModal from "../../components/admin/ConfirmModal";
 import Circuit3DViewModal from "../../components/builder3d/Circuit3DViewModal";
 import { SortableTh, TablePagination, TableLoadingOverlay, TableEmptyState } from "../../components/admin/AdminTable";
+import {
+  SearchIcon,
+  CloseIcon,
+  AlertTriangleIcon,
+  EyeIcon,
+  GlobeIcon,
+  BanIcon,
+  TrashIcon,
+} from "../../components/icons/SvgIcons";
 
 export default function AdminProjects() {
   const [projects, setProjects] = useState([]);
@@ -114,7 +123,9 @@ export default function AdminProjects() {
       {/* Filter & Search Bar */}
       <div style={styles.filterBar}>
         <div style={styles.searchBox}>
-          <span style={styles.searchIcon}>🔍</span>
+          <span style={styles.searchIcon}>
+            <SearchIcon size={16} />
+          </span>
           <input
             value={search}
             onChange={(e) => {
@@ -125,8 +136,8 @@ export default function AdminProjects() {
             style={styles.searchInput}
           />
           {search && (
-            <button onClick={() => setSearch("")} style={styles.clearSearchBtn}>
-              ✕
+            <button onClick={() => setSearch("")} style={styles.clearSearchBtn} title="Clear search">
+              <CloseIcon size={14} />
             </button>
           )}
         </div>
@@ -159,7 +170,11 @@ export default function AdminProjects() {
 
       {/* Table Container */}
       <div style={styles.tableCard}>
-        {error && <div style={styles.errorText}>⚠️ {error}</div>}
+        {error && (
+          <div style={styles.errorText}>
+            <AlertTriangleIcon size={14} style={{ marginRight: 6 }} /> {error}
+          </div>
+        )}
 
         <div style={{ overflowX: "auto" }}>
           <table style={styles.table}>
@@ -186,7 +201,7 @@ export default function AdminProjects() {
                 <tr>
                   <td colSpan={7}>
                     <TableEmptyState
-                      icon="⚡"
+                      icon="projects"
                       title="No circuits match your criteria"
                       subtitle="Try adjusting your search keywords or filter tab."
                     />
@@ -204,7 +219,11 @@ export default function AdminProjects() {
                         <div>
                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                             <span style={styles.projectName}>{p.name}</span>
-                            {p.is_flagged && <span style={styles.flaggedBadge}>⚠️ FLAGGED</span>}
+                            {p.is_flagged && (
+                              <span style={styles.flaggedBadge}>
+                                <AlertTriangleIcon size={11} style={{ marginRight: 3 }} /> FLAGGED
+                              </span>
+                            )}
                           </div>
                           {p.description && (
                             <div style={styles.projectDesc}>
@@ -264,7 +283,7 @@ export default function AdminProjects() {
                             style={{ ...styles.actionIconBtn, color: "#2fd66f" }}
                             title="Inspect 3D circuit in read-only preview"
                           >
-                            👁️
+                            <EyeIcon size={15} />
                           </button>
 
                           {/* Publish / Unpublish Toggle */}
@@ -276,7 +295,7 @@ export default function AdminProjects() {
                             }}
                             title={p.is_public ? "Unpublish from gallery" : "Publish to gallery"}
                           >
-                            {p.is_public ? "🚫" : "🌐"}
+                            {p.is_public ? <BanIcon size={15} /> : <GlobeIcon size={15} />}
                           </button>
 
                           {/* Delete */}
@@ -285,7 +304,7 @@ export default function AdminProjects() {
                             style={{ ...styles.actionIconBtn, color: "var(--danger)" }}
                             title="Delete circuit permanently"
                           >
-                            🗑️
+                            <TrashIcon size={15} />
                           </button>
                         </div>
                       </td>

@@ -1,4 +1,5 @@
 import React from "react";
+import { RenderIcon } from "../icons/SvgIcons";
 
 export function TableLoadingOverlay({ text = "Loading data…" }) {
   return (
@@ -9,10 +10,12 @@ export function TableLoadingOverlay({ text = "Loading data…" }) {
   );
 }
 
-export function TableEmptyState({ icon = "📦", title = "No records found", subtitle = "Try adjusting your search or filters." }) {
+export function TableEmptyState({ icon = "package", title = "No records found", subtitle = "Try adjusting your search or filters." }) {
   return (
     <div style={styles.emptyContainer}>
-      <div style={{ fontSize: 32, marginBottom: 8 }}>{icon}</div>
+      <div style={{ marginBottom: 12, display: "flex", justifyContent: "center", color: "var(--text-faint)" }}>
+        <RenderIcon icon={icon} size={38} color="var(--text-faint)" />
+      </div>
       <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", marginBottom: 4 }}>{title}</div>
       <div style={{ fontSize: 13, color: "var(--text-dim)" }}>{subtitle}</div>
     </div>

@@ -5,6 +5,17 @@ import { useAuth } from "../../context/AuthContext";
 import { timeAgo } from "../../utils/timeAgo";
 import ConfirmModal from "../../components/admin/ConfirmModal";
 import { SortableTh, TablePagination, TableLoadingOverlay, TableEmptyState } from "../../components/admin/AdminTable";
+import {
+  SearchIcon,
+  CloseIcon,
+  AlertTriangleIcon,
+  UserIcon,
+  KeyIcon,
+  PauseIcon,
+  PlayIcon,
+  ShieldIcon,
+  TrashIcon,
+} from "../../components/icons/SvgIcons";
 
 export default function AdminUsers() {
   const { user: me } = useAuth();
@@ -149,7 +160,9 @@ export default function AdminUsers() {
       {/* Filter & Search Bar */}
       <div style={styles.filterBar}>
         <div style={styles.searchBox}>
-          <span style={styles.searchIcon}>🔍</span>
+          <span style={styles.searchIcon}>
+            <SearchIcon size={16} />
+          </span>
           <input
             value={search}
             onChange={(e) => {
@@ -160,8 +173,8 @@ export default function AdminUsers() {
             style={styles.searchInput}
           />
           {search && (
-            <button onClick={() => setSearch("")} style={styles.clearSearchBtn}>
-              ✕
+            <button onClick={() => setSearch("")} style={styles.clearSearchBtn} title="Clear search">
+              <CloseIcon size={14} />
             </button>
           )}
         </div>
@@ -194,7 +207,11 @@ export default function AdminUsers() {
 
       {/* Table Container */}
       <div style={styles.tableCard}>
-        {error && <div style={styles.errorText}>⚠️ {error}</div>}
+        {error && (
+          <div style={styles.errorText}>
+            <AlertTriangleIcon size={14} style={{ marginRight: 6 }} /> {error}
+          </div>
+        )}
 
         <div style={{ overflowX: "auto" }}>
           <table style={styles.table}>
@@ -221,7 +238,7 @@ export default function AdminUsers() {
                 <tr>
                   <td colSpan={7}>
                     <TableEmptyState
-                      icon="👥"
+                      icon="users"
                       title="No users match your criteria"
                       subtitle="Try refining your query or resetting filters."
                     />
@@ -298,7 +315,7 @@ export default function AdminUsers() {
                             style={styles.actionIconBtn}
                             title="View public profile"
                           >
-                            👤
+                            <UserIcon size={15} />
                           </Link>
 
                           {/* Reset Password */}
@@ -310,7 +327,7 @@ export default function AdminUsers() {
                             style={styles.actionIconBtn}
                             title="Reset password"
                           >
-                            🔑
+                            <KeyIcon size={15} />
                           </button>
 
                           {/* Suspend / Reactivate */}
@@ -323,7 +340,7 @@ export default function AdminUsers() {
                               }}
                               title={isActive ? "Suspend user" : "Reactivate user"}
                             >
-                              {isActive ? "⏸️" : "▶️"}
+                              {isActive ? <PauseIcon size={15} /> : <PlayIcon size={15} />}
                             </button>
                           )}
 
@@ -337,7 +354,7 @@ export default function AdminUsers() {
                               }}
                               title={u.is_admin ? "Revoke admin role" : "Grant admin role"}
                             >
-                              🛡️
+                              <ShieldIcon size={15} />
                             </button>
                           )}
 
@@ -348,7 +365,7 @@ export default function AdminUsers() {
                               style={{ ...styles.actionIconBtn, color: "var(--danger)" }}
                               title="Delete account permanently"
                             >
-                              🗑️
+                              <TrashIcon size={15} />
                             </button>
                           )}
                         </div>

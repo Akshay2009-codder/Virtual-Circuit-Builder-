@@ -4,6 +4,14 @@ import { timeAgo } from "../../utils/timeAgo";
 import ConfirmModal from "../../components/admin/ConfirmModal";
 import Circuit3DViewModal from "../../components/builder3d/Circuit3DViewModal";
 import { TableLoadingOverlay, TableEmptyState } from "../../components/admin/AdminTable";
+import {
+  AlertTriangleIcon,
+  ShieldIcon,
+  EyeIcon,
+  CheckIcon,
+  BanIcon,
+  TrashIcon,
+} from "../../components/icons/SvgIcons";
 
 export default function AdminReports() {
   const [reports, setReports] = useState([]);
@@ -102,7 +110,11 @@ export default function AdminReports() {
 
       {/* Reports Table / Card Container */}
       <div style={styles.tableCard}>
-        {error && <div style={styles.errorText}>⚠️ {error}</div>}
+        {error && (
+          <div style={styles.errorText}>
+            <AlertTriangleIcon size={14} style={{ marginRight: 6 }} /> {error}
+          </div>
+        )}
 
         <div style={{ overflowX: "auto" }}>
           <table style={styles.table}>
@@ -128,7 +140,7 @@ export default function AdminReports() {
                 <tr>
                   <td colSpan={6}>
                     <TableEmptyState
-                      icon="🛡️"
+                      icon="shield"
                       title="No reports in queue"
                       subtitle="The community gallery is in good standing."
                     />
@@ -186,10 +198,10 @@ export default function AdminReports() {
                           {/* Inspect 3D */}
                           <button
                             onClick={() => handleInspectProject(rep)}
-                            style={{ ...styles.actionBtn, color: "var(--primary)" }}
+                            style={{ ...styles.actionBtn, color: "var(--primary)", display: "inline-flex", alignItems: "center", gap: 5 }}
                             title="Inspect 3D circuit schematic"
                           >
-                            👁️ Inspect
+                            <EyeIcon size={14} /> Inspect
                           </button>
 
                           {isPending && (
@@ -199,10 +211,10 @@ export default function AdminReports() {
                                 onClick={() =>
                                   executeAction(rep.id, "dismiss", `Report #${rep.id} dismissed.`)
                                 }
-                                style={styles.actionBtn}
+                                style={{ ...styles.actionBtn, display: "inline-flex", alignItems: "center", gap: 5 }}
                                 title="Dismiss report without taking action"
                               >
-                                ✓ Dismiss
+                                <CheckIcon size={14} /> Dismiss
                               </button>
 
                               {/* Unpublish */}
@@ -217,10 +229,10 @@ export default function AdminReports() {
                                     type: "warning",
                                   })
                                 }
-                                style={{ ...styles.actionBtn, color: "var(--gold)" }}
+                                style={{ ...styles.actionBtn, color: "var(--gold)", display: "inline-flex", alignItems: "center", gap: 5 }}
                                 title="Make circuit private"
                               >
-                                🚫 Unpublish
+                                <BanIcon size={14} /> Unpublish
                               </button>
 
                               {/* Delete Circuit */}
@@ -235,10 +247,10 @@ export default function AdminReports() {
                                     type: "danger",
                                   })
                                 }
-                                style={{ ...styles.actionBtn, color: "var(--danger)" }}
+                                style={{ ...styles.actionBtn, color: "var(--danger)", display: "inline-flex", alignItems: "center", gap: 5 }}
                                 title="Delete reported circuit"
                               >
-                                🗑️ Delete
+                                <TrashIcon size={14} /> Delete
                               </button>
                             </>
                           )}

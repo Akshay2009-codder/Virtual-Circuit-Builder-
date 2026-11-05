@@ -2,14 +2,15 @@ import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
+import { RenderIcon, MenuIcon, ArrowRightIcon, LogoutIcon } from "../icons/SvgIcons";
 
 const NAV_ITEMS = [
-  { path: "/admin", exact: true, label: "Dashboard", icon: "📊", key: "dashboard" },
-  { path: "/admin/users", label: "Users", icon: "👥", key: "users" },
-  { path: "/admin/projects", label: "Projects", icon: "⚡", key: "projects" },
-  { path: "/admin/components", label: "Component Catalog", icon: "🧩", key: "components" },
-  { path: "/admin/reports", label: "Reports / Flags", icon: "🚩", key: "reports" },
-  { path: "/admin/settings", label: "Settings", icon: "⚙️", key: "settings" },
+  { path: "/admin", exact: true, label: "Dashboard", icon: "dashboard", key: "dashboard" },
+  { path: "/admin/users", label: "Users", icon: "users", key: "users" },
+  { path: "/admin/projects", label: "Projects", icon: "projects", key: "projects" },
+  { path: "/admin/components", label: "Component Catalog", icon: "components", key: "components" },
+  { path: "/admin/reports", label: "Reports / Flags", icon: "reports", key: "reports" },
+  { path: "/admin/settings", label: "Settings", icon: "settings", key: "settings" },
 ];
 
 export default function AdminShell({ children, activeTab, onSelectTab, statsData }) {
@@ -52,7 +53,7 @@ export default function AdminShell({ children, activeTab, onSelectTab, statsData
             style={styles.hamburgerBtn}
             aria-label="Open navigation menu"
           >
-            ☰
+            <MenuIcon size={18} />
           </button>
           <div style={styles.brandTitle}>
             <span style={styles.brandDot} />
@@ -111,7 +112,7 @@ export default function AdminShell({ children, activeTab, onSelectTab, statsData
                     borderColor: active ? "rgba(47, 214, 111, 0.4)" : "transparent",
                   }}
                 >
-                  <span style={{ fontSize: 16 }}>{item.icon}</span>
+                  <span style={{ display: "inline-flex", alignItems: "center" }}><RenderIcon icon={item.icon} size={18} /></span>
                   <span style={{ flex: 1, textAlign: "left", fontWeight: active ? 700 : 500 }}>{item.label}</span>
                   {active && <span style={styles.activeIndicator} />}
                 </button>
@@ -122,11 +123,11 @@ export default function AdminShell({ children, activeTab, onSelectTab, statsData
           {/* Footer Quick Links */}
           <div style={styles.sidebarFooter}>
             <Link to="/dashboard" style={styles.footerLink}>
-              <span>➔</span>
+              <ArrowRightIcon size={14} />
               <span>Back to CircuitLab App</span>
             </Link>
             <button onClick={handleLogout} style={styles.logoutBtn}>
-              <span>🚪</span>
+              <LogoutIcon size={14} />
               <span>Sign Out</span>
             </button>
           </div>
@@ -171,7 +172,7 @@ export default function AdminShell({ children, activeTab, onSelectTab, statsData
                           borderColor: active ? "rgba(47, 214, 111, 0.4)" : "transparent",
                         }}
                       >
-                        <span style={{ fontSize: 16 }}>{item.icon}</span>
+                        <span style={{ display: "inline-flex", alignItems: "center" }}><RenderIcon icon={item.icon} size={18} /></span>
                         <span style={{ flex: 1, textAlign: "left", fontWeight: active ? 700 : 500 }}>{item.label}</span>
                       </button>
                     );
@@ -180,11 +181,11 @@ export default function AdminShell({ children, activeTab, onSelectTab, statsData
 
                 <div style={styles.sidebarFooter}>
                   <Link to="/dashboard" style={styles.footerLink}>
-                    <span>➔</span>
+                    <ArrowRightIcon size={14} />
                     <span>Back to CircuitLab App</span>
                   </Link>
                   <button onClick={handleLogout} style={styles.logoutBtn}>
-                    <span>🚪</span>
+                    <LogoutIcon size={14} />
                     <span>Sign Out</span>
                   </button>
                 </div>

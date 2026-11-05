@@ -1,5 +1,6 @@
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { AlertTriangleIcon, ZapIcon, InfoIcon } from "../icons/SvgIcons";
 
 export default function ConfirmModal({
   isOpen,
@@ -30,7 +31,13 @@ export default function ConfirmModal({
         >
           <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
             <div style={{ ...styles.iconBox, background: bgBadge, color: color, borderColor: color }}>
-              {type === "danger" ? "⚠️" : type === "warning" ? "⚡" : "ℹ️"}
+              {type === "danger" ? (
+                <AlertTriangleIcon size={20} color={color} />
+              ) : type === "warning" ? (
+                <ZapIcon size={20} color={color} />
+              ) : (
+                <InfoIcon size={20} color={color} />
+              )}
             </div>
             <div style={{ flex: 1 }}>
               <h3 style={styles.title}>{title}</h3>

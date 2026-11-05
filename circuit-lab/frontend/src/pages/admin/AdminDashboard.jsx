@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import client from "../../api/client";
 import { timeAgo } from "../../utils/timeAgo";
 import Circuit3DViewModal from "../../components/builder3d/Circuit3DViewModal";
+import { RenderIcon, AlertTriangleIcon, ZapIcon, GlobeIcon, EyeIcon } from "../../components/icons/SvgIcons";
 
 export default function AdminDashboard({ onNavigateTab }) {
   const [stats, setStats] = useState(null);
@@ -35,7 +36,9 @@ export default function AdminDashboard({ onNavigateTab }) {
   if (error) {
     return (
       <div style={styles.errorBanner}>
-        <span>⚠️ {error}</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <AlertTriangleIcon size={16} /> {error}
+        </span>
         <button onClick={() => window.location.reload()} style={styles.retryBtn}>
           Retry
         </button>
@@ -48,7 +51,7 @@ export default function AdminDashboard({ onNavigateTab }) {
       title: "Total Registered Users",
       value: stats?.user_count ?? 0,
       change: `+${stats?.new_users_7d ?? 0} new this week`,
-      icon: "👥",
+      icon: "users",
       color: "var(--primary)",
       tabKey: "users",
     },
@@ -56,7 +59,7 @@ export default function AdminDashboard({ onNavigateTab }) {
       title: "Total Circuit Projects",
       value: stats?.project_count ?? 0,
       change: `+${stats?.new_projects_7d ?? 0} created this week`,
-      icon: "⚡",
+      icon: "projects",
       color: "#45d8c4",
       tabKey: "projects",
     },
@@ -64,7 +67,7 @@ export default function AdminDashboard({ onNavigateTab }) {
       title: "Public Gallery Circuits",
       value: stats?.public_project_count ?? 0,
       change: `${Math.round(((stats?.public_project_count || 0) / Math.max(1, stats?.project_count || 1)) * 100)}% of all circuits`,
-      icon: "🌐",
+      icon: "globe",
       color: "var(--gold)",
       tabKey: "projects",
     },
@@ -72,7 +75,7 @@ export default function AdminDashboard({ onNavigateTab }) {
       title: "Simulations Run Today",
       value: stats?.today_runs ?? 0,
       change: `${stats?.total_runs ?? 0} lifetime solves`,
-      icon: "▶️",
+      icon: "play",
       color: "#2ed573",
       tabKey: "projects",
     },
@@ -80,7 +83,7 @@ export default function AdminDashboard({ onNavigateTab }) {
       title: "Catalog Component Types",
       value: stats?.component_count ?? 0,
       change: "Active in circuit palette",
-      icon: "🧩",
+      icon: "puzzle",
       color: "#a55eea",
       tabKey: "components",
     },
@@ -88,7 +91,7 @@ export default function AdminDashboard({ onNavigateTab }) {
       title: "Pending Reports / Flags",
       value: stats?.pending_reports_count ?? 0,
       change: stats?.pending_reports_count > 0 ? "Requires review" : "Queue clear",
-      icon: "🚩",
+      icon: "flag",
       color: stats?.pending_reports_count > 0 ? "var(--danger)" : "var(--text-dim)",
       tabKey: "reports",
     },
@@ -122,7 +125,9 @@ export default function AdminDashboard({ onNavigateTab }) {
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <span style={styles.cardTitle}>{card.title}</span>
-              <span style={styles.cardIcon}>{card.icon}</span>
+              <span style={styles.cardIcon}>
+                <RenderIcon icon={card.icon} size={20} color={card.color} />
+              </span>
             </div>
             <div style={{ ...styles.cardValue, color: card.color }}>{card.value}</div>
             <div style={styles.cardChange}>{card.change}</div>
@@ -136,7 +141,7 @@ export default function AdminDashboard({ onNavigateTab }) {
         <div style={styles.panel}>
           <div style={styles.panelHeader}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 16 }}>⚡</span>
+              <ZapIcon size={16} color="var(--primary)" />
               <span style={styles.panelTitle}>Recent Circuits Created</span>
             </div>
             <button
@@ -168,7 +173,7 @@ export default function AdminDashboard({ onNavigateTab }) {
                   style={styles.previewBtn}
                   title="Inspect 3D circuit schematic"
                 >
-                  👁️ 3D Preview
+                  <EyeIcon size={14} style={{ marginRight: 5 }} /> 3D Preview
                 </button>
               </div>
             ))}
@@ -179,7 +184,7 @@ export default function AdminDashboard({ onNavigateTab }) {
         <div style={styles.panel}>
           <div style={styles.panelHeader}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 16 }}>🌐</span>
+              <GlobeIcon size={16} color="var(--gold)" />
               <span style={styles.panelTitle}>Recent Gallery Publications</span>
             </div>
             <button
@@ -211,7 +216,7 @@ export default function AdminDashboard({ onNavigateTab }) {
                   style={styles.previewBtn}
                   title="Inspect 3D circuit schematic"
                 >
-                  👁️ Inspect
+                  <EyeIcon size={14} style={{ marginRight: 5 }} /> Inspect
                 </button>
               </div>
             ))}

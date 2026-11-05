@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import client from "../../api/client";
 import ConfirmModal from "../../components/admin/ConfirmModal";
 import { SortableTh, TablePagination, TableLoadingOverlay, TableEmptyState } from "../../components/admin/AdminTable";
+import { SearchIcon, CloseIcon, AlertTriangleIcon, PencilIcon, TrashIcon } from "../../components/icons/SvgIcons";
 
 const CATEGORIES = [
   "all",
@@ -190,7 +191,9 @@ export default function AdminComponents() {
       {/* Filter & Search Bar */}
       <div style={styles.filterBar}>
         <div style={styles.searchBox}>
-          <span style={styles.searchIcon}>🔍</span>
+          <span style={styles.searchIcon}>
+            <SearchIcon size={16} />
+          </span>
           <input
             value={search}
             onChange={(e) => {
@@ -201,8 +204,8 @@ export default function AdminComponents() {
             style={styles.searchInput}
           />
           {search && (
-            <button onClick={() => setSearch("")} style={styles.clearSearchBtn}>
-              ✕
+            <button onClick={() => setSearch("")} style={styles.clearSearchBtn} title="Clear search">
+              <CloseIcon size={14} />
             </button>
           )}
         </div>
@@ -230,7 +233,11 @@ export default function AdminComponents() {
 
       {/* Table Container */}
       <div style={styles.tableCard}>
-        {error && <div style={styles.errorText}>⚠️ {error}</div>}
+        {error && (
+          <div style={styles.errorText}>
+            <AlertTriangleIcon size={14} style={{ marginRight: 6 }} /> {error}
+          </div>
+        )}
 
         <div style={{ overflowX: "auto" }}>
           <table style={styles.table}>
@@ -257,7 +264,7 @@ export default function AdminComponents() {
                 <tr>
                   <td colSpan={7}>
                     <TableEmptyState
-                      icon="🧩"
+                      icon="puzzle"
                       title="No components found"
                       subtitle="Add your first custom component or clear category filters."
                     />
@@ -311,14 +318,14 @@ export default function AdminComponents() {
                           style={{ ...styles.actionIconBtn, color: "var(--primary)" }}
                           title="Edit component specifications"
                         >
-                          ✏️
+                          <PencilIcon size={15} />
                         </button>
                         <button
                           onClick={() => setDeleteModalComp(comp)}
                           style={{ ...styles.actionIconBtn, color: "var(--danger)" }}
                           title="Delete component from catalog"
                         >
-                          🗑️
+                          <TrashIcon size={15} />
                         </button>
                       </div>
                     </td>
