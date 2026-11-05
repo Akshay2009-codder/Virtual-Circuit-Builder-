@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import AppShell from "../components/AppShell";
 import client from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { HeartIcon, MessageSquareIcon } from "../components/icons/SvgIcons";
 
 const STATUS_LABEL = {
   complete: "Working",
@@ -219,8 +220,14 @@ export default function Profile() {
                   </div>
                   {p.description && <p style={styles.cardDesc}>{p.description}</p>}
                   <div style={styles.cardFooter}>
-                    <span style={styles.metaIcon}>♥ {p.like_count}</span>
-                    <span style={styles.metaIcon}>💬 {p.comment_count}</span>
+                    <span style={styles.metaIcon}>
+                      <HeartIcon size={13} filled color="var(--danger)" style={{ marginRight: 4 }} />
+                      {p.like_count}
+                    </span>
+                    <span style={styles.metaIcon}>
+                      <MessageSquareIcon size={13} style={{ marginRight: 4 }} />
+                      {p.comment_count}
+                    </span>
                     <span style={styles.metaIcon}>{p.component_count} parts</span>
                   </div>
                 </Link>

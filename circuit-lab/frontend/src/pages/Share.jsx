@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import AppShell from "../components/AppShell";
@@ -6,6 +6,17 @@ import Card3DCanvas from "../components/builder3d/Card3DCanvas";
 import Circuit3DViewModal from "../components/builder3d/Circuit3DViewModal";
 import CommentsModal from "../components/CommentsModal";
 import client from "../api/client";
+import {
+  RenderIcon,
+  SearchIcon,
+  CloseIcon,
+  EyeIcon,
+  ArrowRightIcon,
+  HeartIcon,
+  MessageSquareIcon,
+  LinkIcon,
+  CheckCircleIcon,
+} from "../components/icons/SvgIcons";
 
 const STATUS_LABEL = {
   complete: "Operational",
@@ -22,15 +33,84 @@ const STATUS_COLOR = {
 };
 
 const CATEGORIES = [
-  { id: "all", label: "All Circuits", icon: "⚡" },
-  { id: "esp32", label: "ESP32 & IoT", icon: "📡" },
-  { id: "arduino", label: "Arduino Uno", icon: "🤖" },
-  { id: "led", label: "Opto & LEDs", icon: "💡" },
-  { id: "sensor", label: "Sensors & Radar", icon: "🎯" },
-  { id: "analog", label: "Analog & Power", icon: "🔋" },
+  { id: "all", label: "All Circuits", icon: "all" },
+  { id: "esp32", label: "ESP32 & IoT", icon: "esp32" },
+  { id: "arduino", label: "Arduino Uno", icon: "arduino" },
+  { id: "led", label: "Opto & LEDs", icon: "led" },
+  { id: "sensor", label: "Sensors & Radar", icon: "sensor" },
+  { id: "analog", label: "Analog & Power", icon: "analog" },
 ];
 
 const DEMO_PROJECTS = [
+  {
+    id: "demo-akshay-switch-led",
+    name: "Simple LED Switch Circuit",
+    description:
+      "A clean, simple circuit by Akshay: a 9V battery powers a red LED light controlled by an ON/OFF toggle switch. Click the switch in 3D to turn the light on and off!",
+    owner_name: "Akshay",
+    owner_username: "akshay_07",
+    category: "led",
+    last_run_status: "complete",
+    liked_by_me: false,
+    like_count: 198,
+    comment_count: 24,
+    component_count: 4,
+    circuit_json: {
+      nodes: [
+        {
+          id: "bat1",
+          key: "battery_9v",
+          name: "9V Battery",
+          category: "source",
+          unit: "V",
+          default_value: 9.0,
+          modelType: "battery",
+          x: -1.6,
+          z: 0,
+        },
+        {
+          id: "sw1",
+          key: "switch",
+          name: "Toggle Switch",
+          category: "control",
+          unit: null,
+          default_value: null,
+          modelType: "switch",
+          on: true,
+          x: -0.5,
+          z: 0,
+        },
+        {
+          id: "r1",
+          key: "resistor",
+          name: "220Ω Resistor",
+          category: "passive",
+          unit: "Ω",
+          default_value: 220,
+          modelType: "resistor",
+          x: 0.5,
+          z: 0,
+        },
+        {
+          id: "led1",
+          key: "led",
+          name: "Red LED",
+          category: "active",
+          unit: "V",
+          default_value: 2.0,
+          modelType: "led",
+          x: 1.5,
+          z: 0,
+        },
+      ],
+      edges: [
+        { id: "e1", sourceId: "bat1", sourceTerminal: "a", targetId: "sw1", targetTerminal: "a", color: "#ff3838" },
+        { id: "e2", sourceId: "sw1", sourceTerminal: "b", targetId: "r1", targetTerminal: "a", color: "#ff3838" },
+        { id: "e3", sourceId: "r1", sourceTerminal: "b", targetId: "led1", targetTerminal: "a", color: "#2ed573" },
+        { id: "e4", sourceId: "led1", sourceTerminal: "b", targetId: "bat1", targetTerminal: "b", color: "#1e272e" },
+      ],
+    },
+  },
   {
     id: "demo-esp32-neopixel",
     name: "ESP32 + NeoPixel RGB LED Ring",
@@ -280,49 +360,51 @@ export default function Share() {
     setActiveCommentsProject(p);
   }
 
-  // Filter & Sort
-  const filteredProjects = projects
-    .filter((p) => {
-      if (activeCategory === "all") return true;
-      if (activeCategory === "esp32") {
-        return (
-          p.name.toLowerCase().includes("esp32") ||
-          (p.circuit_json?.nodes || []).some((n) => n.key === "esp32" || n.modelType === "esp32")
-        );
-      }
-      if (activeCategory === "arduino") {
-        return (
-          p.name.toLowerCase().includes("arduino") ||
-          (p.circuit_json?.nodes || []).some((n) => n.key === "arduino_uno" || n.modelType === "arduino_uno")
-        );
-      }
-      if (activeCategory === "led") {
-        return (
-          p.name.toLowerCase().includes("led") ||
-          (p.circuit_json?.nodes || []).some((n) => n.category === "output" || (n.key || "").includes("led"))
-        );
-      }
-      if (activeCategory === "sensor") {
-        return (
-          p.name.toLowerCase().includes("sensor") ||
-          (p.circuit_json?.nodes || []).some((n) => n.category === "sensor")
-        );
-      }
-      if (activeCategory === "analog") {
-        return (
-          p.name.toLowerCase().includes("battery") ||
-          p.name.toLowerCase().includes("torch") ||
-          (p.circuit_json?.nodes || []).some((n) => n.category === "power" || n.category === "passive")
-        );
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      if (sortBy === "popular") return (b.like_count || 0) - (a.like_count || 0);
-      if (sortBy === "recent") return (b.id > a.id ? 1 : -1);
-      if (sortBy === "parts") return (b.circuit_json?.nodes?.length || 0) - (a.circuit_json?.nodes?.length || 0);
-      return 0;
-    });
+  // Filter & Sort (Memoized for high performance on low-end devices)
+  const filteredProjects = useMemo(() => {
+    return projects
+      .filter((p) => {
+        if (activeCategory === "all") return true;
+        if (activeCategory === "esp32") {
+          return (
+            p.name.toLowerCase().includes("esp32") ||
+            (p.circuit_json?.nodes || []).some((n) => n.key === "esp32" || n.modelType === "esp32")
+          );
+        }
+        if (activeCategory === "arduino") {
+          return (
+            p.name.toLowerCase().includes("arduino") ||
+            (p.circuit_json?.nodes || []).some((n) => n.key === "arduino_uno" || n.modelType === "arduino_uno")
+          );
+        }
+        if (activeCategory === "led") {
+          return (
+            p.name.toLowerCase().includes("led") ||
+            (p.circuit_json?.nodes || []).some((n) => n.category === "output" || (n.key || "").includes("led"))
+          );
+        }
+        if (activeCategory === "sensor") {
+          return (
+            p.name.toLowerCase().includes("sensor") ||
+            (p.circuit_json?.nodes || []).some((n) => n.category === "sensor")
+          );
+        }
+        if (activeCategory === "analog") {
+          return (
+            p.name.toLowerCase().includes("battery") ||
+            p.name.toLowerCase().includes("torch") ||
+            (p.circuit_json?.nodes || []).some((n) => n.category === "power" || n.category === "passive")
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === "popular") return (b.like_count || 0) - (a.like_count || 0);
+        if (sortBy === "recent") return (b.id > a.id ? 1 : -1);
+        if (sortBy === "parts") return (b.circuit_json?.nodes?.length || 0) - (a.circuit_json?.nodes?.length || 0);
+        return 0;
+      });
+  }, [projects, activeCategory, sortBy]);
 
   return (
     <AppShell>
@@ -352,7 +434,9 @@ export default function Share() {
           <div style={styles.searchRow}>
             {/* Search Input */}
             <div style={styles.searchContainer}>
-              <span style={styles.searchIcon}>🔍</span>
+              <span style={styles.searchIcon}>
+                <SearchIcon size={16} />
+              </span>
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -360,8 +444,8 @@ export default function Share() {
                 style={styles.searchInput}
               />
               {query && (
-                <button onClick={() => setQuery("")} style={styles.clearBtn}>
-                  ✕
+                <button onClick={() => setQuery("")} style={styles.clearBtn} title="Clear search">
+                  <CloseIcon size={14} />
                 </button>
               )}
             </div>
@@ -374,9 +458,9 @@ export default function Share() {
                 onChange={(e) => setSortBy(e.target.value)}
                 style={styles.sortSelect}
               >
-                <option value="popular">Most Liked ❤️</option>
-                <option value="recent">Recently Added ⏱️</option>
-                <option value="parts">Component Count 🧩</option>
+                <option value="popular">Most Liked</option>
+                <option value="recent">Recently Added</option>
+                <option value="parts">Component Count</option>
               </select>
             </div>
           </div>
@@ -396,7 +480,7 @@ export default function Share() {
                     borderColor: active ? "rgba(47, 214, 111, 0.45)" : "var(--border)",
                   }}
                 >
-                  <span>{cat.icon}</span>
+                  <RenderIcon icon={cat.icon} size={15} />
                   <span>{cat.label}</span>
                 </button>
               );
@@ -422,7 +506,9 @@ export default function Share() {
         {/* EMPTY STATE */}
         {!loading && filteredProjects.length === 0 && (
           <div style={styles.emptyCard}>
-            <div style={{ fontSize: 38, marginBottom: 12 }}>🔍</div>
+            <div style={{ marginBottom: 12, display: "flex", justifyContent: "center" }}>
+              <SearchIcon size={40} color="var(--text-faint)" />
+            </div>
             <h3 style={{ margin: "0 0 8px", fontSize: 18, color: "var(--text)" }}>No circuits found</h3>
             <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "var(--text-dim)", maxWidth: 400 }}>
               {query
@@ -452,6 +538,7 @@ export default function Share() {
               return (
                 <div
                   key={p.id}
+                  className="card-content-visibility"
                   style={styles.card}
                   onClick={() => setSelected3DProject(p)}
                 >
@@ -508,7 +595,9 @@ export default function Share() {
                         }}
                         style={styles.inspectBtn}
                       >
-                        <span>Inspect in 3D 👁️</span>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                          Inspect in 3D <EyeIcon size={14} />
+                        </span>
                       </button>
 
                       <button
@@ -518,7 +607,9 @@ export default function Share() {
                         }}
                         style={styles.cloneBtn}
                       >
-                        <span>Clone & Edit ➔</span>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                          Clone & Edit <ArrowRightIcon size={13} />
+                        </span>
                       </button>
                     </div>
 
@@ -548,7 +639,7 @@ export default function Share() {
                           }}
                           title={p.liked_by_me ? "Unlike circuit" : "Like circuit"}
                         >
-                          <span>{p.liked_by_me ? "❤️" : "🤍"}</span>
+                          <HeartIcon size={14} filled={!!p.liked_by_me} color={p.liked_by_me ? "#ff4757" : "currentColor"} />
                           <span>{p.like_count || 0}</span>
                         </button>
 
@@ -557,7 +648,7 @@ export default function Share() {
                           style={styles.socialBtn}
                           title="View comments"
                         >
-                          <span>💬</span>
+                          <MessageSquareIcon size={14} />
                           <span>{p.comment_count || 0}</span>
                         </button>
 
@@ -566,7 +657,7 @@ export default function Share() {
                           style={styles.socialBtn}
                           title="Copy share link"
                         >
-                          <span>🔗</span>
+                          <LinkIcon size={14} />
                         </button>
                       </div>
                     </div>
@@ -614,7 +705,9 @@ export default function Share() {
             exit={{ opacity: 0, y: 20 }}
             style={styles.toast}
           >
-            ✅ {toastMessage}
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <CheckCircleIcon size={16} color="#2fd66f" /> {toastMessage}
+            </span>
           </motion.div>
         )}
       </AnimatePresence>
