@@ -5,6 +5,7 @@ import AuthLayout from "../components/AuthLayout";
 import FormField from "../components/FormField";
 import PowerButton from "../components/PowerButton";
 import { useAuth } from "../context/AuthContext";
+import { CheckIcon } from "../components/icons/SvgIcons";
 
 const fieldVariants = {
   hidden: { opacity: 0, y: 10 },
@@ -82,7 +83,13 @@ export default function Login() {
 
           <motion.div custom={2} variants={fieldVariants} initial="hidden" animate="show">
             <PowerButton type="submit" status={loggedIn ? "idle" : status}>
-              {loggedIn ? "✓ Welcome back" : "Sign in"}
+              {loggedIn ? (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <CheckIcon size={16} strokeWidth={2.5} /> Welcome back
+                </span>
+              ) : (
+                "Sign in"
+              )}
             </PowerButton>
           </motion.div>
         </form>

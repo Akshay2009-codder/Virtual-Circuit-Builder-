@@ -6,6 +6,7 @@ import NewCircuitModal from "../components/NewCircuitModal";
 import { useAuth } from "../context/AuthContext";
 import { timeAgo } from "../utils/timeAgo";
 import client from "../api/client";
+import { WaveHandIcon } from "../components/icons/SvgIcons";
 
 const RUN_STATUS = {
   complete: { label: "Working", color: "var(--primary)" },
@@ -402,7 +403,8 @@ export default function Dashboard() {
         >
           <div>
             <h1 style={styles.bannerTitle}>
-              {greeting()}, <span className="gradient-text">{user?.name}</span> 👋
+              {greeting()}, <span className="gradient-text">{user?.name}</span>{" "}
+              <WaveHandIcon size={26} style={{ display: "inline-block", verticalAlign: "middle", marginLeft: 4 }} />
             </h1>
             <p style={styles.bannerSub}>
               Build circuits, run real connectivity checks, and share projects with your team.
