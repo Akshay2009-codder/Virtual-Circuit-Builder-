@@ -21,6 +21,8 @@ export const BOARD_COLORS = [
     benchColor: "#1a2230",
     gridCell: "#1e2c40",
     gridSection: "#38bdf8",
+    canvasBg: "#080c10",
+    fogColor: "#080c10",
   },
   {
     id: "esd_blue",
@@ -30,6 +32,8 @@ export const BOARD_COLORS = [
     benchColor: "#0e1e33",
     gridCell: "#183b63",
     gridSection: "#38bdf8",
+    canvasBg: "#070d14",
+    fogColor: "#070d14",
   },
   {
     id: "graphite",
@@ -39,6 +43,8 @@ export const BOARD_COLORS = [
     benchColor: "#181c24",
     gridCell: "#1e2533",
     gridSection: "#64748b",
+    canvasBg: "#0b0e12",
+    fogColor: "#0b0e12",
   },
   {
     id: "pcb_green",
@@ -48,6 +54,8 @@ export const BOARD_COLORS = [
     benchColor: "#111f17",
     gridCell: "#163a27",
     gridSection: "#2fd66f",
+    canvasBg: "#06120d",
+    fogColor: "#06120d",
   },
   {
     id: "midnight",
@@ -57,6 +65,8 @@ export const BOARD_COLORS = [
     benchColor: "#161b34",
     gridCell: "#1f274a",
     gridSection: "#818cf8",
+    canvasBg: "#090814",
+    fogColor: "#090814",
   },
   {
     id: "warm_amber",
@@ -66,6 +76,8 @@ export const BOARD_COLORS = [
     benchColor: "#1f150c",
     gridCell: "#382514",
     gridSection: "#f59e0b",
+    canvasBg: "#0f0b07",
+    fogColor: "#0f0b07",
   },
 ];
 

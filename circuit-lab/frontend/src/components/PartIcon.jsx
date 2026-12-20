@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { CATEGORY_COLOR } from "../constants/categoryColors";
 
 const BOARD_GLYPHS = {
@@ -909,7 +910,7 @@ const GLYPHS = {
   ),
 };
 
-export default function PartIcon({ category, partKey, size = 40 }) {
+function PartIcon({ category, partKey, size = 40 }) {
   const color = CATEGORY_COLOR[category] || "var(--primary)";
   const partGlyph = partKey ? (PART_GLYPHS[partKey] || BOARD_GLYPHS[partKey]) : null;
   const glyph = partGlyph || GLYPHS[category] || GLYPHS.passive;
@@ -932,3 +933,5 @@ export default function PartIcon({ category, partKey, size = 40 }) {
     </div>
   );
 }
+
+export default memo(PartIcon);

@@ -1,9 +1,28 @@
-import { useRef, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Html, ContactShadows } from "@react-three/drei";
+import { Html } from "@react-three/drei";
+import * as THREE from "three";
 import { MODEL_BY_TYPE } from "../3d/PartModels";
 import { CATEGORY_COLOR } from "../../constants/categoryColors";
 import { DEFAULT_COMPONENT_PINS, getResolvedPins } from "../../constants/defaultComponentPins";
+
+// Shared lightweight geometries for soft floor shadow & LED glow halos (zero shader/render-target cost)
+const SHADOW_DISC_GEO = new THREE.CircleGeometry(0.55, 16);
+const SHADOW_DISC_MAT = new THREE.MeshBasicMaterial({
+  color: "#000000",
+  transparent: true,
+  opacity: 0.34,
+  depthWrite: false,
+});
+const GLOW_HALO_GEO = new THREE.SphereGeometry(0.22, 12, 10);
+const HIT_DISC_SMALL_GEO = new THREE.CircleGeometry(0.72, 16);
+const HIT_DISC_LARGE_GEO = new THREE.CircleGeometry(1.1, 16);
+const HIT_PIN_GEO = new THREE.CylinderGeometry(0.075, 0.075, 0.18, 8);
+const HIT_LEAD_GEO = new THREE.CylinderGeometry(0.09, 0.09, 0.18, 8);
+const RING_PIN_GEO = new THREE.RingGeometry(0.035, 0.075, 14);
+const RING_LEAD_GEO = new THREE.RingGeometry(0.04, 0.085, 14);
+const INVISIBLE_MAT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+const PAD_MAT = new THREE.MeshStandardMaterial({ color: "#1a232e", roughness: 0.45, metalness: 0.5 });
 
 const SCALE = 0.34;
 const TERMINAL_OFFSET = 0.19;
@@ -43,7 +62,7 @@ const TOGGLE_KEYS = new Set(["switch", "dip_switch", "rocker_switch", "slide_swi
 // perceptible lag behind the cursor while dragging, but no more hard snaps.
 const LERP_SPEED = 0.22;
 
-export default function PlacedPart3D({
+function PlacedPart3D({
   node,
   isDragging,
   onDragStart,
@@ -51,12 +70,15 @@ export default function PlacedPart3D({
   onTerminalClick,
   onToggle,
   onOpenCode,
+  selectedTerminalKey = null,
+  snappedTerminalKey = null,
   isTerminalSelected,
   powered,
   reading,
   previewMode = false,
 }) {
   const [hovered, setHovered] = useState(false);
+  const [hoveredPin, setHoveredPin] = useState(null);
   const [labelOpen, setLabelOpen] = useState(false);
   const Model =
     (node.key && MODEL_BY_TYPE[node.key]) ||
@@ -71,10 +93,46 @@ export default function PlacedPart3D({
   const isOn = node.on !== false; // default on
   const labelColor = powered ? "#3ddc84" : accent;
 
-  // Resolve pins for any component (board, sensor, display, IC, discrete)
-  const effectivePins = getResolvedPins(node);
+  // Memoize heavy inner 3D model tree so hovering pins or selecting wires doesn't reconcile 50+ meshes
+  const renderedModel = useMemo(
+    () =>
+      Model ? (
+        <Model
+          lit={isLed ? powered : undefined}
+          on={isToggleable ? isOn : undefined}
+          node={node}
+          modelType={node.modelType}
+          partKey={node.key}
+          name={node.name}
+        />
+      ) : null,
+    [Model, isLed, powered, isToggleable, isOn, node.modelType, node.key, node.name]
+  );
+
+  // Resolve pins once per node change
+  const effectivePins = useMemo(() => getResolvedPins(node), [node]);
   const hasBoardPins = Array.isArray(effectivePins) && effectivePins.length > 0;
   const isCodeable = !previewMode && node.category === "board" && typeof onOpenCode === "function";
+
+  // Precompute pin positions once so drag/render never re-filters arrays per pin
+  const resolvedPinPositions = useMemo(() => {
+    if (!hasBoardPins) return [];
+    const leftCol = effectivePins.filter((p) => p.side === "left");
+    const rightCol = effectivePins.filter((p) => p.side !== "left");
+    return effectivePins.map((pin) => {
+      if (typeof pin.xOffset === "number" && typeof pin.zOffset === "number") {
+        return { pin, xPos: pin.xOffset, zPos: pin.zOffset };
+      }
+      const col = pin.side === "left" ? leftCol : rightCol;
+      const count = col.length;
+      const idxInCol = pin.order ?? col.findIndex((p) => p.terminal === pin.terminal);
+      return {
+        pin,
+        xPos: pin.side === "left" ? -BOARD_X_OFFSET : BOARD_X_OFFSET,
+        zPos: (idxInCol - (count - 1) / 2) * BOARD_PIN_PITCH,
+      };
+    });
+  }, [effectivePins, hasBoardPins]);
 
   const groupRef = useRef(null);
   const initedRef = useRef(false);
@@ -85,23 +143,28 @@ export default function PlacedPart3D({
     if (!g) return;
     const targetX = Number.isFinite(node.x) ? node.x : 0;
     const targetZ = Number.isFinite(node.z) ? node.z : 0;
+    const targetLift = lifted ? 0.24 : 0.12;
+    const l = liftRef.current;
 
     if (!initedRef.current) {
       g.position.set(targetX, 0, targetZ);
+      if (l) l.position.y = targetLift;
       initedRef.current = true;
-    } else {
-      g.position.x += (targetX - g.position.x) * LERP_SPEED;
-      g.position.z += (targetZ - g.position.z) * LERP_SPEED;
+      return;
     }
 
-    const targetLift = lifted ? 0.24 : 0.12;
-    const l = liftRef.current;
+    const dx = targetX - g.position.x;
+    const dz = targetZ - g.position.z;
+    if (Math.abs(dx) > 0.0005) g.position.x += dx * LERP_SPEED;
+    else g.position.x = targetX;
+
+    if (Math.abs(dz) > 0.0005) g.position.z += dz * LERP_SPEED;
+    else g.position.z = targetZ;
+
     if (l) {
-      if (!initedRef.current) {
-        l.position.y = targetLift;
-      } else {
-        l.position.y += (targetLift - l.position.y) * LERP_SPEED;
-      }
+      const dy = targetLift - l.position.y;
+      if (Math.abs(dy) > 0.0005) l.position.y += dy * LERP_SPEED;
+      else l.position.y = targetLift;
     }
   });
 
@@ -112,25 +175,13 @@ export default function PlacedPart3D({
     const clickZ = clickPoint.z;
 
     if (hasBoardPins) {
-      let closestPin = effectivePins[0];
+      let closestPin = resolvedPinPositions[0]?.pin || effectivePins[0];
       let minDist = Infinity;
 
-      for (const pin of effectivePins) {
-        let px = node.x;
-        let pz = node.z;
-
-        if (typeof pin.xOffset === "number" && typeof pin.zOffset === "number") {
-          px += pin.xOffset;
-          pz += pin.zOffset;
-        } else {
-          const col = pin.side === "left" ? effectivePins.filter((p) => p.side === "left") : effectivePins.filter((p) => p.side === "right");
-          const count = col.length;
-          const idxInCol = pin.order ?? col.findIndex((p) => p.terminal === pin.terminal);
-          pz += (idxInCol - (count - 1) / 2) * BOARD_PIN_PITCH;
-          px += pin.side === "left" ? -BOARD_X_OFFSET : BOARD_X_OFFSET;
-        }
-
-        const dist = (clickX - px) ** 2 + (clickZ - pz) ** 2;
+      for (const { pin, xPos, zPos } of resolvedPinPositions) {
+        const dx = clickX - (node.x + xPos);
+        const dz = clickZ - (node.z + zPos);
+        const dist = dx * dx + dz * dz;
         if (dist < minDist) {
           minDist = dist;
           closestPin = pin;
@@ -148,31 +199,42 @@ export default function PlacedPart3D({
 
   return (
     <group ref={groupRef}>
-      {/* Local contact shadow directly under the component to anchor it on stage */}
-      <ContactShadows
-        position={[0, 0.012, 0]}
-        opacity={lifted ? 0.85 : 0.65}
-        scale={hasBoardPins ? 2.4 : 1.5}
-        blur={lifted ? 1.4 : 0.6}
-        far={0.8}
+      {/* Lightweight soft contact shadow disc beneath component (zero extra render passes) */}
+      <mesh
+        geometry={SHADOW_DISC_GEO}
+        material={SHADOW_DISC_MAT}
+        position={[0, 0.019, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        scale={hasBoardPins ? [1.9, 1.3, 1] : [1.15, 0.85, 1]}
         raycast={() => null}
       />
 
-      {/* Always-on low fill light */}
-      <pointLight position={[0, 0.6, 0]} intensity={0.06} distance={0.9} color="#cfe8ff" />
-
-      {/* a lit LED gets its own warm glow lighting the area around it */}
-      {powered && isLed && <pointLight position={[0, 0.6, 0]} intensity={1.5} distance={2.4} color="#ff5555" />}
-      {powered && !isLed && <pointLight position={[0, 0.5, 0]} intensity={0.45} distance={1.8} color="#3ddc84" />}
+      {/* Lightweight emissive glow halo for powered LEDs/parts (no dynamic shader-recompiling pointLights) */}
+      {powered && (
+        <mesh
+          geometry={GLOW_HALO_GEO}
+          position={[0, 0.28, 0]}
+          scale={isLed ? 1.35 : 0.8}
+          raycast={() => null}
+        >
+          <meshBasicMaterial
+            color={isLed ? "#ff5555" : "#3ddc84"}
+            transparent
+            opacity={isLed ? 0.24 : 0.12}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
 
       {/* Stage Mounting Pad beneath the part */}
-      <mesh position={[0, 0.01, 0]} receiveShadow castShadow raycast={() => null}>
+      <mesh position={[0, 0.01, 0]} material={PAD_MAT} raycast={() => null}>
         <boxGeometry args={[hasBoardPins ? 1.8 : 1.1, 0.015, hasBoardPins ? 1.2 : 0.8]} />
-        <meshStandardMaterial color="#1a232e" roughness={0.4} metalness={0.6} envMapIntensity={0.8} />
       </mesh>
 
       {/* Primary interactive drag & direct component wire handle */}
       <mesh
+        geometry={hasBoardPins ? HIT_DISC_LARGE_GEO : HIT_DISC_SMALL_GEO}
+        material={INVISIBLE_MAT}
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0.02, 0]}
         onPointerDown={(e) => {
@@ -197,18 +259,13 @@ export default function PlacedPart3D({
           setHovered(true);
         }}
         onPointerOut={() => setHovered(false)}
-      >
-        <circleGeometry args={[hasBoardPins ? 1.1 : 0.72, 24]} />
-        <meshBasicMaterial transparent opacity={0} />
-      </mesh>
+      />
 
       {/* 3D Model group - Clicking directly on the actual 3D component model connects a wire to it */}
       <group
         ref={liftRef}
         scale={SCALE}
         position={[0, 0.12, 0]}
-        castShadow
-        receiveShadow
         onClick={(e) => {
           e.stopPropagation();
           if (isToggleable) {
@@ -219,31 +276,25 @@ export default function PlacedPart3D({
           }
         }}
       >
-        {Model && <Model lit={isLed ? powered : undefined} on={isToggleable ? isOn : undefined} node={node} modelType={node.modelType} partKey={node.key} name={node.name} />}
+        {renderedModel}
       </group>
 
       {/* direct pin connection hit areas (connects directly to component pins like real life) */}
       {hasBoardPins
-        ? effectivePins.map((pin) => {
-            const selected = isTerminalSelected(node.id, pin.terminal);
-            let xPos = 0;
-            let zPos = 0;
-            if (typeof pin.xOffset === "number" && typeof pin.zOffset === "number") {
-              xPos = pin.xOffset;
-              zPos = pin.zOffset;
-            } else {
-              const col = pin.side === "left" ? effectivePins.filter((p) => p.side === "left") : effectivePins.filter((p) => p.side === "right");
-              const count = col.length;
-              const idxInCol = pin.order ?? col.findIndex((p) => p.terminal === pin.terminal);
-              zPos = (idxInCol - (count - 1) / 2) * BOARD_PIN_PITCH;
-              xPos = pin.side === "left" ? -BOARD_X_OFFSET : BOARD_X_OFFSET;
-            }
+        ? resolvedPinPositions.map(({ pin, xPos, zPos }) => {
+            const pinKey = `${node.id}::${pin.terminal}`;
+            const selected =
+              selectedTerminalKey === pinKey ||
+              snappedTerminalKey === pinKey ||
+              (isTerminalSelected ? isTerminalSelected(node.id, pin.terminal) : false);
             const liftY = isDragging ? 0.252 : 0.132;
             const pos = [xPos, liftY, zPos];
             return (
               <group key={pin.terminal}>
                 {/* Invisible hit box surrounding header pin / lead */}
                 <mesh
+                  geometry={HIT_PIN_GEO}
+                  material={INVISIBLE_MAT}
                   position={pos}
                   onPointerDown={(e) => {
                     e.stopPropagation();
@@ -252,32 +303,44 @@ export default function PlacedPart3D({
                     e.stopPropagation();
                     onTerminalClick(node.id, pin.terminal);
                   }}
-                  onPointerOver={(e) => e.stopPropagation()}
-                >
-                  <cylinderGeometry args={[0.06, 0.06, 0.16, 12]} />
-                  <meshBasicMaterial visible={false} />
-                </mesh>
+                  onPointerOver={(e) => {
+                    e.stopPropagation();
+                    setHoveredPin(pin.terminal);
+                  }}
+                  onPointerOut={(e) => {
+                    e.stopPropagation();
+                    setHoveredPin((curr) => (curr === pin.terminal ? null : curr));
+                  }}
+                />
 
-                {/* Subtle glowing ring ONLY when this pin is currently selected for wiring */}
-                {selected && (
-                  <mesh position={[pos[0], pos[1] + 0.02, pos[2]]} rotation={[-Math.PI / 2, 0, 0]}>
-                    <ringGeometry args={[0.035, 0.07, 16]} />
-                    <meshBasicMaterial color="#ffffff" side={2} transparent opacity={0.9} />
+                {/* Glowing ring when pin is hovered or selected for wiring */}
+                {(selected || hoveredPin === pin.terminal) && (
+                  <mesh geometry={RING_PIN_GEO} position={[pos[0], pos[1] + 0.02, pos[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+                    <meshBasicMaterial
+                      color={selected ? "#2fd66f" : "#38bdf8"}
+                      side={2}
+                      transparent
+                      opacity={0.95}
+                    />
                   </mesh>
                 )}
               </group>
             );
           })
         : ["a", "b"].map((t, i) => {
-            const selected = isTerminalSelected(node.id, t);
-            const isPositive = t === "a";
-            const termColor = isPolarized ? (isPositive ? "#ff4757" : "#4a90e2") : accent;
+            const leadKey = `${node.id}::${t}`;
+            const selected =
+              selectedTerminalKey === leadKey ||
+              snappedTerminalKey === leadKey ||
+              (isTerminalSelected ? isTerminalSelected(node.id, t) : false);
             const liftY = isDragging ? 0.28 : 0.16;
             const pos = [i === 0 ? -TERMINAL_OFFSET : TERMINAL_OFFSET, liftY, 0];
             return (
               <group key={t}>
                 {/* Invisible hit box for direct lead/terminal clicking */}
                 <mesh
+                  geometry={HIT_LEAD_GEO}
+                  material={INVISIBLE_MAT}
                   position={pos}
                   onPointerDown={(e) => {
                     e.stopPropagation();
@@ -286,16 +349,25 @@ export default function PlacedPart3D({
                     e.stopPropagation();
                     onTerminalClick(node.id, t);
                   }}
-                >
-                  <cylinderGeometry args={[0.08, 0.08, 0.16, 12]} />
-                  <meshBasicMaterial visible={false} />
-                </mesh>
+                  onPointerOver={(e) => {
+                    e.stopPropagation();
+                    setHoveredPin(t);
+                  }}
+                  onPointerOut={(e) => {
+                    e.stopPropagation();
+                    setHoveredPin((curr) => (curr === t ? null : curr));
+                  }}
+                />
 
-                {/* Subtle glowing ring ONLY when this lead is selected for wiring */}
-                {selected && (
-                  <mesh position={[pos[0], pos[1] + 0.02, pos[2]]} rotation={[-Math.PI / 2, 0, 0]}>
-                    <ringGeometry args={[0.04, 0.075, 16]} />
-                    <meshBasicMaterial color="#ffffff" side={2} transparent opacity={0.9} />
+                {/* Glowing ring when lead is hovered or selected for wiring */}
+                {(selected || hoveredPin === t) && (
+                  <mesh geometry={RING_LEAD_GEO} position={[pos[0], pos[1] + 0.02, pos[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+                    <meshBasicMaterial
+                      color={selected ? "#2fd66f" : "#38bdf8"}
+                      side={2}
+                      transparent
+                      opacity={0.95}
+                    />
                   </mesh>
                 )}
               </group>
@@ -383,3 +455,5 @@ export default function PlacedPart3D({
     </group>
   );
 }
+
+export default memo(PlacedPart3D);

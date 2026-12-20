@@ -4,44 +4,59 @@ const PerformanceContext = createContext(null);
 
 const STORAGE_KEY = "circuitlab_perf_tier";
 
-function detectDeviceCapability() {
-  if (typeof window === "undefined") return "high";
+function detectWeakGpu() {
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl", { powerPreference: "low-power" }) || canvas.getContext("experimental-webgl");
+    if (!gl) return true;
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    if (!ext) return false;
+    const renderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "").toLowerCase();
+    // Software renderers and older integrated GPUs struggle with shadows/envmaps/blur/high-DPR
+    const isSoftware = /swiftshader|llvmpipe|software|mesa offscreen|microsoft basic/i.test(renderer);
+    const isOlderIntegrated = /intel.*(hd|uhd|gma|iris\s*(plus|pro)?\s*[0-5]\d\d)|mali-[4gt]|adreno\s*[2-5]\d\d/i.test(renderer);
+    // Clean up probe context immediately
+    const lose = gl.getExtension("WEBGL_lose_context");
+    if (lose) lose.loseContext();
+    return isSoftware || isOlderIntegrated;
+  } catch {
+    return false;
+  }
+}
 
-  // Check saved preference
+function detectDeviceCapability() {
+  if (typeof window === "undefined") return "balanced";
+
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "low" || saved === "balanced" || saved === "high") {
       return saved;
     }
-  } catch (err) {
+  } catch {
     // ignore localStorage errors (e.g. private mode)
   }
 
-  // Check reduced motion preference
-  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (prefersReducedMotion) return "low";
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "low";
 
-  // Check CPU cores
   const cores = navigator.hardwareConcurrency || 4;
-
-  // Check device memory (RAM in GB)
   const memory = navigator.deviceMemory || 4;
-
-  // Check touch / mobile
+  const saveData = Boolean(navigator.connection && navigator.connection.saveData);
   const isMobile =
     window.matchMedia("(pointer: coarse)").matches ||
     /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
-  // If mobile or <= 4 cores or <= 4GB RAM, default to low or balanced
-  if (cores <= 2 || memory <= 2) {
+  if (isMobile || saveData || cores <= 2 || memory <= 2) {
     return "low";
   }
 
-  if (isMobile || cores <= 4 || memory <= 4) {
-    return "low";
+  const weakGpu = detectWeakGpu();
+  if (weakGpu) return "low";
+
+  if (cores <= 4 || memory <= 4) {
+    return "balanced";
   }
 
-  return "high";
+  return "balanced";
 }
 
 export function PerformanceProvider({ children }) {
@@ -52,7 +67,7 @@ export function PerformanceProvider({ children }) {
       setTierState(newTier);
       try {
         localStorage.setItem(STORAGE_KEY, newTier);
-      } catch (err) {
+      } catch {
         // ignore
       }
     }
@@ -61,7 +76,6 @@ export function PerformanceProvider({ children }) {
   const isLowEnd = tier === "low";
   const isHighEnd = tier === "high";
 
-  // Sync class on root element for instant CSS optimizations
   useEffect(() => {
     const root = document.documentElement;
     root.classList.remove("perf-tier-low", "perf-tier-balanced", "perf-tier-high");
@@ -69,16 +83,12 @@ export function PerformanceProvider({ children }) {
   }, [tier]);
 
   const value = useMemo(() => {
-    // Target DPR:
-    // Low: 1.0 (or 0.9 on very low) -> cuts pixel fill-rate by 4x on retina
-    // Balanced: 1.0 - 1.25
-    // High: Math.min(window.devicePixelRatio || 1, 1.6)
     const nativeDpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
     let dpr = 1;
     if (tier === "high") {
       dpr = Math.min(nativeDpr, 1.5);
     } else if (tier === "balanced") {
-      dpr = Math.min(nativeDpr, 1.2);
+      dpr = Math.min(nativeDpr, 1.15);
     } else {
       dpr = 1;
     }
@@ -89,15 +99,16 @@ export function PerformanceProvider({ children }) {
       isLowEnd,
       isHighEnd,
       dpr,
-      // Granular performance toggles
-      shadowsEnabled: tier !== "low",
-      softShadows: tier === "high",
-      shadowMapSize: tier === "high" ? 1024 : tier === "balanced" ? 512 : 256,
-      contactShadowsEnabled: tier === "high",
-      environmentMapEnabled: tier === "high",
-      animationsEnabled: tier !== "low",
-      customCursorEnabled: true,
-      max3DCardsInGallery: tier === "low" ? 0 : tier === "balanced" ? 4 : 12,
+      // Shadow maps & runtime HDR envmaps are huge stalls on laptops/integrated GPUs.
+      // Every placed part already renders an instant zero-cost soft contact shadow disc.
+      shadowsEnabled: tier === "high",
+      softShadows: false,
+      shadowMapSize: tier === "high" ? 512 : 256,
+      contactShadowsEnabled: false,
+      environmentMapEnabled: false,
+      animationsEnabled: true,
+      customCursorEnabled: tier !== "low",
+      max3DCardsInGallery: tier === "low" ? 0 : 1,
     };
   }, [tier, isLowEnd, isHighEnd]);
 
@@ -107,21 +118,20 @@ export function PerformanceProvider({ children }) {
 export function usePerformance() {
   const context = useContext(PerformanceContext);
   if (!context) {
-    // Fallback safe values if used outside provider
     return {
-      tier: "high",
+      tier: "balanced",
       setTier: () => {},
       isLowEnd: false,
-      isHighEnd: true,
+      isHighEnd: false,
       dpr: 1,
-      shadowsEnabled: true,
+      shadowsEnabled: false,
       softShadows: false,
-      shadowMapSize: 512,
+      shadowMapSize: 256,
       contactShadowsEnabled: false,
       environmentMapEnabled: false,
       animationsEnabled: true,
-      customCursorEnabled: true,
-      max3DCardsInGallery: 4,
+      customCursorEnabled: false,
+      max3DCardsInGallery: 1,
     };
   }
   return context;

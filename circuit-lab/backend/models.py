@@ -248,3 +248,40 @@ class ProjectInvite(db.Model):
             "status": self.status,
             "created_at": self.created_at.isoformat(),
         }
+
+
+class SystemSetting(db.Model):
+    __tablename__ = "system_settings"
+
+    key = db.Column(db.String(80), primary_key=True)
+    value_json = db.Column(db.JSON, nullable=False)
+    updated_at = db.Column(
+        db.DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+
+class Report(db.Model):
+    __tablename__ = "reports"
+
+    id = db.Column(db.Integer, primary_key=True)
+    project_id = db.Column(db.Integer, nullable=False)
+    project_name = db.Column(db.String(120), nullable=False)
+    owner_name = db.Column(db.String(80), default="Unknown")
+    reporter_name = db.Column(db.String(80), default="Community")
+    reason = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), default="pending")  # pending | resolved | dismissed
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "project_id": self.project_id,
+            "project_name": self.project_name,
+            "owner_name": self.owner_name,
+            "reporter_name": self.reporter_name,
+            "reason": self.reason,
+            "status": self.status,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }

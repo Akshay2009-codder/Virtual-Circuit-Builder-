@@ -11,7 +11,7 @@ invites_bp = Blueprint("invites", __name__, url_prefix="/api/invites")
 @jwt_required()
 def list_my_invites():
     """Pending invites addressed to me - this is what the notification bell polls."""
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     items = (
         ProjectInvite.query.filter_by(to_user_id=user_id, status="pending")
         .order_by(ProjectInvite.created_at.desc())
@@ -23,7 +23,7 @@ def list_my_invites():
 @invites_bp.post("/<int:invite_id>/accept")
 @jwt_required()
 def accept_invite(invite_id):
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     invite = ProjectInvite.query.filter_by(id=invite_id, to_user_id=user_id, status="pending").first()
     if not invite:
         return jsonify({"error": "Invite not found, or it's already been responded to."}), 404
@@ -42,7 +42,7 @@ def accept_invite(invite_id):
 @invites_bp.post("/<int:invite_id>/decline")
 @jwt_required()
 def decline_invite(invite_id):
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     invite = ProjectInvite.query.filter_by(id=invite_id, to_user_id=user_id, status="pending").first()
     if not invite:
         return jsonify({"error": "Invite not found, or it's already been responded to."}), 404

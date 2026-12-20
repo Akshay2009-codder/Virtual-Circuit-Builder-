@@ -1,4 +1,4 @@
-    import { useEffect, useRef, useState } from "react";
+    import { useCallback, useEffect, useMemo, useRef, useState } from "react";
     import { useLocation, useNavigate, useParams } from "react-router-dom";
     import AppShell from "../components/AppShell";
     import ComponentPalette from "../components/builder/ComponentPalette";
@@ -7,9 +7,9 @@
     import ShareModal from "../components/ShareModal";
     import BoardCodeEditor from "../components/builder/BoardCodeEditor";
     import MeasurementsPanel from "../components/builder/MeasurementsPanel";
-    import client from "../api/client";
+    import client, { fetchComponentsCached, getCachedComponents } from "../api/client";
     import { DEFAULT_COMPONENT_PINS, getWireAutoColor, getResolvedPins } from "../constants/defaultComponentPins";
-    import { WORKBENCH_THEMES } from "../constants/themePalette";
+    import { WORKBENCH_THEMES, BOARD_COLORS } from "../constants/themePalette";
     
     import {
       UsersIcon,
@@ -26,6 +26,14 @@
 
     let idCounter = 1;
     const nextId = () => `n${idCounter++}`;
+    const syncIdCounter = (loadedNodes = [], loadedEdges = []) => {
+      let maxNum = idCounter;
+      for (const item of [...loadedNodes, ...loadedEdges]) {
+        const m = String(item?.id || "").match(/^n(\d+)$/);
+        if (m) maxNum = Math.max(maxNum, Number(m[1]) + 1);
+      }
+      idCounter = maxNum;
+    };
 
     const LIVE_TICK_MS = 150;
 
@@ -40,12 +48,12 @@
 
       const [nodes, setNodes] = useState([]);
       const [edges, setEdges] = useState([]);
-      const [components, setComponents] = useState([]);
+      const [components, setComponents] = useState(() => getCachedComponents() || []);
       const [projectId, setProjectId] = useState(id ? Number(id) : null);
       const [projectName, setProjectName] = useState("Untitled Circuit");
       const [description, setDescription] = useState("");
       const [showDetails, setShowDetails] = useState(false);
-      const [loading, setLoading] = useState(true);
+      const [loading, setLoading] = useState(() => Boolean(id && !sharedState));
       const [saveState, setSaveState] = useState("idle"); // idle | saving | saved | error
 
       const [draggingId, setDraggingId] = useState(null);
@@ -94,14 +102,33 @@
       // Latest per-pin voltages from the last live-code tick, keyed "nodeId::terminal"
       const pinVoltagesRef = useRef({});
       const liveTickTimerRef = useRef(null);
+      const liveInFlightRef = useRef(false);
+      const lastLiveSigRef = useRef("");
       const nodesRef = useRef(nodes);
       const edgesRef = useRef(edges);
+      const selectedTerminalRef = useRef(selectedTerminal);
+      const activeWireColorRef = useRef(activeWireColor);
       nodesRef.current = nodes;
       edgesRef.current = edges;
+      selectedTerminalRef.current = selectedTerminal;
+      activeWireColorRef.current = activeWireColor;
 
-      // Load the component catalog for the palette
+      const poweredIdsSet = useMemo(
+        () => (simResult?.poweredIds ? new Set(simResult.poweredIds) : null),
+        [simResult]
+      );
+
+      // Load the component catalog for the palette (instant from cache on repeat visits)
       useEffect(() => {
-        client.get("/components").then((res) => setComponents(res.data.components));
+        let active = true;
+        fetchComponentsCached()
+          .then((list) => {
+            if (active) setComponents(list);
+          })
+          .catch(() => {});
+        return () => {
+          active = false;
+        };
       }, []);
 
       // Load an existing project if editing one, OR a demo/shared circuit
@@ -135,6 +162,7 @@
             if (p.description) setShowDetails(true);
             setNodes(p.circuit_json?.nodes || []);
             setEdges(p.circuit_json?.edges || []);
+            syncIdCounter(p.circuit_json?.nodes || [], p.circuit_json?.edges || []);
           })
           .catch(() => {
             setProjectName("Couldn't load this circuit");
@@ -168,30 +196,37 @@
       const [future, setFuture] = useState([]);
       const HISTORY_LIMIT = 50;
 
-      function pushHistory() {
-        setPast((p) => [...p.slice(-HISTORY_LIMIT + 1), { nodes, edges }]);
+      const pushHistory = useCallback(() => {
+        setPast((p) => [
+          ...p.slice(-HISTORY_LIMIT + 1),
+          { nodes: nodesRef.current, edges: edgesRef.current },
+        ]);
         setFuture([]);
-      }
+      }, []);
 
-      function handleUndo() {
-        if (past.length === 0) return;
-        const prev = past[past.length - 1];
-        setFuture((f) => [{ nodes, edges }, ...f].slice(0, HISTORY_LIMIT));
-        setPast((p) => p.slice(0, -1));
-        setNodes(prev.nodes);
-        setEdges(prev.edges);
-        setSelectedTerminal(null);
-      }
+      const handleUndo = useCallback(() => {
+        setPast((p) => {
+          if (p.length === 0) return p;
+          const prev = p[p.length - 1];
+          setFuture((f) => [{ nodes: nodesRef.current, edges: edgesRef.current }, ...f].slice(0, HISTORY_LIMIT));
+          setNodes(prev.nodes);
+          setEdges(prev.edges);
+          setSelectedTerminal(null);
+          return p.slice(0, -1);
+        });
+      }, []);
 
-      function handleRedo() {
-        if (future.length === 0) return;
-        const next = future[0];
-        setPast((p) => [...p, { nodes, edges }].slice(-HISTORY_LIMIT));
-        setFuture((f) => f.slice(1));
-        setNodes(next.nodes);
-        setEdges(next.edges);
-        setSelectedTerminal(null);
-      }
+      const handleRedo = useCallback(() => {
+        setFuture((f) => {
+          if (f.length === 0) return f;
+          const next = f[0];
+          setPast((p) => [...p, { nodes: nodesRef.current, edges: edgesRef.current }].slice(-HISTORY_LIMIT));
+          setNodes(next.nodes);
+          setEdges(next.edges);
+          setSelectedTerminal(null);
+          return f.slice(1);
+        });
+      }, []);
 
       useEffect(() => {
         function onKeyDown(e) {
@@ -213,8 +248,7 @@
         }
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [past, future, nodes, edges]);
+      }, [handleUndo, handleRedo]);
 
       function onDragOver(e) {
         e.preventDefault();
@@ -262,82 +296,83 @@
         }
       }
 
-      function handleDragStart(nodeId) {
+      const handleDragStart = useCallback((nodeId) => {
         pushHistory();
         setDraggingId(nodeId);
-      }
-      function handleDragMove(nodeId, x, z) {
+      }, [pushHistory]);
+
+      const handleDragMove = useCallback((nodeId, x, z) => {
         const newX = Math.round(x / 0.25) * 0.25;
         const newZ = Math.round(z / 0.25) * 0.25;
         setNodes((nds) => {
           const target = nds.find((n) => n.id === nodeId);
           if (target && target.x === newX && target.z === newZ) return nds;
-          return nds.map((n) =>
-            n.id === nodeId ? { ...n, x: newX, z: newZ } : n
-          );
+          return nds.map((n) => (n.id === nodeId ? { ...n, x: newX, z: newZ } : n));
         });
-      }
-      function handleDragEnd() {
-        setDraggingId(null);
-      }
+      }, []);
 
-      function handleRemove(nodeId) {
+      const handleDragEnd = useCallback(() => {
+        setDraggingId(null);
+      }, []);
+
+      const handleRemove = useCallback((nodeId) => {
         pushHistory();
         setNodes((nds) => nds.filter((n) => n.id !== nodeId));
         setEdges((eds) => eds.filter((e) => e.sourceId !== nodeId && e.targetId !== nodeId));
         setSelectedTerminal((sel) => (sel && sel.nodeId === nodeId ? null : sel));
-        if (codeEditorNodeId === nodeId) setCodeEditorNodeId(null);
-      }
+        setCodeEditorNodeId((curr) => (curr === nodeId ? null : curr));
+      }, [pushHistory]);
 
-      function handleRemoveEdge(edgeId) {
+      const handleRemoveEdge = useCallback((edgeId) => {
         pushHistory();
         setEdges((eds) => eds.filter((e) => e.id !== edgeId));
-      }
+      }, [pushHistory]);
 
-      function handleToggle(nodeId) {
+      const handleToggle = useCallback((nodeId) => {
         pushHistory();
         setNodes((nds) => nds.map((n) => (n.id === nodeId ? { ...n, on: !(n.on !== false) } : n)));
-      }
+      }, [pushHistory]);
 
-      function handleCancelWire() {
+      const handleCancelWire = useCallback(() => {
         setSelectedTerminal(null);
-      }
+      }, []);
 
-      function handleTerminalClick(nodeId, terminal) {
-        if (!selectedTerminal) {
+      const handleTerminalClick = useCallback((nodeId, terminal) => {
+        const currSel = selectedTerminalRef.current;
+        if (!currSel) {
           setSelectedTerminal({ nodeId, terminal });
           return;
         }
-        if (selectedTerminal.nodeId === nodeId && selectedTerminal.terminal === terminal) {
-          setSelectedTerminal(null); // clicked the same terminal again - deselect
+        if (currSel.nodeId === nodeId && currSel.terminal === terminal) {
+          setSelectedTerminal(null);
           return;
         }
-        if (selectedTerminal.nodeId === nodeId) {
-          const node = nodes.find((n) => n.id === nodeId);
+        if (currSel.nodeId === nodeId) {
+          const node = nodesRef.current.find((n) => n.id === nodeId);
           const pins = getResolvedPins(node);
           if (pins.length <= 2) {
-            setSelectedTerminal({ nodeId, terminal }); // switch to other terminal on 2-pin part
+            setSelectedTerminal({ nodeId, terminal });
             return;
           }
         }
         pushHistory();
-        const srcNode = nodes.find((n) => n.id === selectedTerminal.nodeId);
+        const srcNode = nodesRef.current.find((n) => n.id === currSel.nodeId);
         const pins = getResolvedPins(srcNode);
-        const pin = pins?.find((p) => p.terminal === selectedTerminal.terminal);
-        const autoColor = pin ? getWireAutoColor(pin.role, pin.label) : activeWireColor;
+        const pin = pins?.find((p) => p.terminal === currSel.terminal);
+        const autoColor = pin ? getWireAutoColor(pin.role, pin.label) : activeWireColorRef.current;
 
         setEdges((eds) =>
           eds.concat({
             id: nextId(),
-            sourceId: selectedTerminal.nodeId,
-            sourceTerminal: selectedTerminal.terminal,
+            sourceId: currSel.nodeId,
+            sourceTerminal: currSel.terminal,
             targetId: nodeId,
             targetTerminal: terminal,
-            color: autoColor || activeWireColor,
+            color: autoColor || activeWireColorRef.current,
           })
         );
         setSelectedTerminal(null);
-      }
+      }, [pushHistory]);
 
       async function handleSave(options = {}) {
         const { openShareAfter = false } = options;
@@ -413,12 +448,27 @@
         setSimRunning(true);
         setSimResult(null);
         try {
-          const pid = await handleSave(); // always save first so the simulation reads the current layout
-          if (!pid) return;
-          const res = await client.post(`/projects/${pid}/simulate`);
-          setSimResult(res.data);
-          pinVoltagesRef.current = res.data.pinVoltages || {};
+          if (!projectId) {
+            const pid = await handleSave();
+            if (!pid) return;
+            const res = await client.post(`/projects/${pid}/simulate`);
+            setSimResult(res.data);
+            pinVoltagesRef.current = res.data.pinVoltages || {};
+          } else {
+            // Save + simulate in a single network roundtrip
+            setSaveState("saving");
+            const res = await client.post(`/projects/${projectId}/simulate`, {
+              name: projectName,
+              description,
+              circuit_json: { nodes, edges },
+            });
+            setSimResult(res.data);
+            pinVoltagesRef.current = res.data.pinVoltages || {};
+            setSaveState("saved");
+            setTimeout(() => setSaveState("idle"), 1500);
+          }
         } catch (err) {
+          setSaveState("error");
           setSimResult({
             status: "error",
             message: err.response?.data?.error || "Couldn't run the simulation. Try again.",
@@ -438,22 +488,27 @@
         return pinVoltagesRef.current[`${nodeId}::${terminal}`] || 0;
       }
 
-      // Called ~every 150ms while a board's code is running (see
-      // BoardCodeEditor). Solves the circuit with that board's current
-      // pin_states patched in, WITHOUT touching the saved project - this hits
-      // /simulate/live, not /simulate, so it never bumps run_count or saves.
+      // Called while a board's code is running; skips overlapping ticks and identical pin states.
       async function handleLivePinsChange(nodeId, pinStates) {
-        if (!projectId) return; // save the project first before running code
+        if (liveInFlightRef.current) return;
+        const sig = `${nodeId}|${edgesRef.current.length}|${nodesRef.current.length}|${JSON.stringify(pinStates)}`;
+        if (sig === lastLiveSigRef.current) return;
+
+        liveInFlightRef.current = true;
         const patchedNodes = nodesRef.current.map((n) => (n.id === nodeId ? { ...n, pin_states: pinStates } : n));
+        const endpoint = projectId ? `/projects/${projectId}/simulate/live` : `/projects/simulate/live`;
         try {
-          const res = await client.post(`/projects/${projectId}/simulate/live`, {
+          const res = await client.post(endpoint, {
             nodes: patchedNodes,
             edges: edgesRef.current,
           });
+          lastLiveSigRef.current = sig;
           setSimResult(res.data);
           pinVoltagesRef.current = res.data.pinVoltages || {};
         } catch {
           // transient network hiccup during a live tick - ignore, next tick will retry
+        } finally {
+          liveInFlightRef.current = false;
         }
       }
 
@@ -746,16 +801,17 @@
                       onDragEnd={handleDragEnd}
                       onTerminalClick={handleTerminalClick}
                       onToggle={handleToggle}
-                      onOpenCode={(nodeId) => setCodeEditorNodeId(nodeId)}
+                      onOpenCode={setCodeEditorNodeId}
                       selectedTerminal={selectedTerminal}
                       onCancelWire={handleCancelWire}
                       onRemove={handleRemove}
                       onRemoveEdge={handleRemoveEdge}
                       activeWireColor={activeWireColor}
                       cameraRef={cameraRef}
-                      poweredIds={simResult ? new Set(simResult.poweredIds) : null}
+                      poweredIds={poweredIdsSet}
                       readings={simResult?.readings || null}
                       workbenchTheme={currentTheme}
+                      boardColor={null}
                     />
                   )}
 
@@ -1420,5 +1476,12 @@
         animation: none !important;
         transition: none !important;
       }
+    }
+    .perf-tier-low .cl-ambient-bg,
+    .perf-tier-balanced .cl-ambient-bg,
+    .perf-tier-low .cl-btn-run-pulse,
+    .perf-tier-balanced .cl-btn-run-pulse,
+    .perf-tier-low .cl-stat-dot {
+      animation: none !important;
     }
     `;

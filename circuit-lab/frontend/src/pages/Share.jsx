@@ -41,7 +41,7 @@ const CATEGORIES = [
   { id: "analog", label: "Analog & Power", icon: "analog" },
 ];
 
-const DEMO_PROJECTS = [
+export const DEMO_PROJECTS = [
   {
     id: "demo-akshay-switch-led",
     name: "Simple LED Switch Circuit",
@@ -219,10 +219,10 @@ const DEMO_PROJECTS = [
       nodes: [
         { id: "y1", key: "battery_9v", name: "9V Battery", category: "power", unit: "V", default_value: 9, modelType: "battery", x: -1.8, z: 0 },
         { id: "y2", key: "switch", name: "Toggle Switch", category: "control", unit: null, default_value: null, modelType: "switch", on: true, x: -0.9, z: 0 },
-        { id: "y3", key: "resistor_1", name: "Resistor 1", category: "passive", unit: "Ω", default_value: 220, modelType: "resistor", x: 0, z: 0 },
-        { id: "y4", key: "led_1", name: "LED 1", category: "output", unit: null, default_value: null, modelType: "led", x: 0.9, z: 0 },
-        { id: "y5", key: "resistor_2", name: "Resistor 2", category: "passive", unit: "Ω", default_value: 220, modelType: "resistor", x: 1.8, z: 0 },
-        { id: "y6", key: "led_2", name: "LED 2", category: "output", unit: null, default_value: null, modelType: "led", x: 2.7, z: 0 },
+        { id: "y3", key: "resistor", name: "Resistor 1", category: "passive", unit: "Ω", default_value: 220, modelType: "resistor", x: 0, z: 0 },
+        { id: "y4", key: "led", name: "LED 1", category: "output", unit: "V", default_value: 2.0, modelType: "led", x: 0.9, z: 0 },
+        { id: "y5", key: "resistor", name: "Resistor 2", category: "passive", unit: "Ω", default_value: 220, modelType: "resistor", x: 1.8, z: 0 },
+        { id: "y6", key: "led", name: "LED 2", category: "output", unit: "V", default_value: 2.0, modelType: "led", x: 2.7, z: 0 },
       ],
       edges: [
         { id: "ye1", sourceId: "y1", sourceTerminal: "a", targetId: "y2", targetTerminal: "a", color: "#ff3838" },
@@ -238,8 +238,8 @@ const DEMO_PROJECTS = [
 
 export default function Share() {
   const navigate = useNavigate();
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [projects, setProjects] = useState(() => DEMO_PROJECTS);
+  const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [sortBy, setSortBy] = useState("popular"); // popular | recent | parts
@@ -280,7 +280,6 @@ export default function Share() {
   }
 
   function load(q = "") {
-    setLoading(true);
     client
       .get("/community/projects", { params: q ? { q } : {} })
       .then((res) => {
@@ -294,12 +293,15 @@ export default function Share() {
       .finally(() => setLoading(false));
   }
 
+  // Single debounced fetch (immediate on mount, 250ms debounce when typing)
+  const didMountRef = useState(() => ({ v: false }))[0];
   useEffect(() => {
-    load();
-  }, []);
-
-  useEffect(() => {
-    const t = setTimeout(() => load(query), 300);
+    if (!didMountRef.v) {
+      didMountRef.v = true;
+      load(query);
+      return;
+    }
+    const t = setTimeout(() => load(query), 250);
     return () => clearTimeout(t);
   }, [query]);
 

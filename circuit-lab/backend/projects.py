@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
-from models import db, Project, ProjectCollaborator, ProjectInvite, User
+from models import db, Project, ProjectCollaborator, ProjectInvite, ProjectLike, ProjectComment, SystemSetting, User
 
 projects_bp = Blueprint("projects", __name__, url_prefix="/api/projects")
 
@@ -15,7 +15,7 @@ def _accessible_project(project_id, user_id):
     if str(project.user_id) == str(user_id):
         return project
     is_collaborator = ProjectCollaborator.query.filter_by(
-        project_id=project_id, user_id=user_id
+        project_id=project_id, user_id=int(user_id)
     ).first()
     return project if is_collaborator else None
 
@@ -27,20 +27,67 @@ def _is_owner(project, user_id):
 @projects_bp.get("")
 @jwt_required()
 def list_projects():
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     owned = Project.query.filter_by(user_id=user_id).all()
-    shared_ids = [
-        c.project_id for c in ProjectCollaborator.query.filter_by(user_id=user_id).all()
-    ]
+    collab_rows = ProjectCollaborator.query.filter_by(user_id=user_id).all()
+    shared_ids = {c.project_id for c in collab_rows}
     shared = Project.query.filter(Project.id.in_(shared_ids)).all() if shared_ids else []
-    items = sorted(owned + shared, key=lambda p: p.updated_at, reverse=True)
-    return jsonify({"projects": [p.to_dict(viewer_id=user_id) for p in items]}), 200
+    items = sorted(
+        owned + shared,
+        key=lambda p: p.updated_at.replace(tzinfo=None) if p.updated_at else datetime.min,
+        reverse=True,
+    )
+    if not items:
+        return jsonify({"projects": []}), 200
+
+    # Batch-load owners and collaborator counts to avoid N+1 SQL queries
+    owner_ids = {p.user_id for p in items}
+    project_ids = [p.id for p in items]
+    owners = {u.id: u for u in User.query.filter(User.id.in_(owner_ids)).all()}
+    collab_counts = dict(
+        db.session.query(ProjectCollaborator.project_id, db.func.count(ProjectCollaborator.id))
+        .filter(ProjectCollaborator.project_id.in_(project_ids))
+        .group_by(ProjectCollaborator.project_id)
+        .all()
+    )
+
+    payload = []
+    for p in items:
+        owner = owners.get(p.user_id)
+        payload.append({
+            "id": p.id,
+            "name": p.name,
+            "description": p.description or "",
+            "status": p.status,
+            "circuit_json": p.circuit_json or {"nodes": [], "edges": []},
+            "last_run_status": p.last_run_status,
+            "last_run_at": p.last_run_at.isoformat() if p.last_run_at else None,
+            "run_count": p.run_count or 0,
+            "is_public": bool(p.is_public),
+            "created_at": p.created_at.isoformat(),
+            "updated_at": p.updated_at.isoformat(),
+            "is_owner": p.user_id == user_id,
+            "is_collaborator": p.user_id != user_id and p.id in shared_ids,
+            "owner_id": p.user_id,
+            "owner_name": owner.name if owner else "Unknown",
+            "owner_username": owner.username if owner else "",
+            "collaborators_count": collab_counts.get(p.id, 0),
+        })
+    return jsonify({"projects": payload}), 200
 
 
 @projects_bp.post("")
 @jwt_required()
 def create_project():
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
+    user = User.query.get(user_id)
+    max_setting = SystemSetting.query.get("max_projects_per_user")
+    max_projects = int(max_setting.value_json) if max_setting and max_setting.value_json is not None else 50
+    if not (user and user.is_admin):
+        current_count = Project.query.filter_by(user_id=user_id).count()
+        if current_count >= max_projects:
+            return jsonify({"error": f"Project limit reached ({max_projects} circuits). Delete an unused circuit first."}), 403
+
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "Untitled Circuit").strip()[:120]
     description = (data.get("description") or "").strip()[:2000]
@@ -58,8 +105,12 @@ def create_project():
 @projects_bp.get("/<int:project_id>")
 @jwt_required()
 def get_project(project_id):
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     project = _accessible_project(project_id, user_id)
+    if not project:
+        viewer = User.query.get(user_id)
+        if viewer and viewer.is_admin:
+            project = Project.query.filter_by(id=project_id).first()
     if not project:
         # not owned/shared with this user - but anyone can view a public one, read-only
         project = Project.query.filter_by(id=project_id, is_public=True).first()
@@ -68,15 +119,21 @@ def get_project(project_id):
     return jsonify({"project": project.to_dict(viewer_id=user_id)}), 200
 
 
-@projects_bp.put("/<int:project_id>")
+@projects_bp.route("/<int:project_id>", methods=["PUT", "PATCH"])
 @jwt_required()
 def update_project(project_id):
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     project = _accessible_project(project_id, user_id)
     if not project:
         return jsonify({"error": "Project not found."}), 404
 
     data = request.get_json(silent=True) or {}
+    if "is_public" in data and bool(data["is_public"]) and not project.is_public:
+        user = User.query.get(user_id)
+        gal_setting = SystemSetting.query.get("gallery_submissions_enabled")
+        if gal_setting and gal_setting.value_json is False and not (user and user.is_admin):
+            return jsonify({"error": "Public gallery submissions are currently disabled by the administrator."}), 403
+
     if "name" in data:
         project.name = (data["name"] or "Untitled Circuit").strip()[:120]
     if "description" in data:
@@ -95,11 +152,14 @@ def update_project(project_id):
 @projects_bp.delete("/<int:project_id>")
 @jwt_required()
 def delete_project(project_id):
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     project = Project.query.filter_by(id=project_id, user_id=user_id).first()
     if not project:
         return jsonify({"error": "Project not found, or you don't own it."}), 404
     ProjectCollaborator.query.filter_by(project_id=project_id).delete()
+    ProjectInvite.query.filter_by(project_id=project_id).delete()
+    ProjectLike.query.filter_by(project_id=project_id).delete()
+    ProjectComment.query.filter_by(project_id=project_id).delete()
     db.session.delete(project)
     db.session.commit()
     return jsonify({"deleted": True}), 200
@@ -111,7 +171,7 @@ def delete_project(project_id):
 @projects_bp.get("/<int:project_id>/collaborators")
 @jwt_required()
 def list_collaborators(project_id):
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     project = _accessible_project(project_id, user_id)
     if not project:
         return jsonify({"error": "Project not found."}), 404
@@ -199,7 +259,7 @@ def remove_collaborator(project_id, collaborator_id):
 @projects_bp.get("/<int:project_id>/invites")
 @jwt_required()
 def list_project_invites(project_id):
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     project = _accessible_project(project_id, user_id)
     if not project:
         return jsonify({"error": "Project not found."}), 404
@@ -210,7 +270,7 @@ def list_project_invites(project_id):
 @projects_bp.post("/<int:project_id>/invites")
 @jwt_required()
 def send_invite(project_id):
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     project = _accessible_project(project_id, user_id)
     if not project:
         return jsonify({"error": "Project not found."}), 404

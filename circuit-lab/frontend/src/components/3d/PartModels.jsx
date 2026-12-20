@@ -4,6 +4,44 @@
 // (TO-92/TO-220 packages, DIP chips, glass fuse bodies, etc.) rather than
 // generic colored boxes.
 
+import * as THREE from "three";
+
+// Cached CanvasTexture generator for crisp DIP IC laser-etched markings (zero runtime asset fetch)
+const icLabelTextureCache = new Map();
+function getIcLabelTexture(label, partNumber) {
+  const key = `${label}|${partNumber}`;
+  if (icLabelTextureCache.has(key)) return icLabelTextureCache.get(key);
+  if (typeof document === "undefined") return null;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  ctx.fillStyle = "#181d25";
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 248, 120);
+
+  ctx.fillStyle = "#e2e8f0";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 28px monospace";
+  ctx.fillText(partNumber || label || "IC", 128, 48);
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "600 18px sans-serif";
+  ctx.fillText(label || "", 128, 86);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 2;
+  tex.needsUpdate = true;
+  icLabelTextureCache.set(key, tex);
+  return tex;
+}
+
 function Lead({ position, rotation = [0, 0, Math.PI / 2], length = 0.9, radius = 0.025 }) {
   return (
     <mesh castShadow receiveShadow position={position} rotation={rotation}>
@@ -288,15 +326,9 @@ export function GenericDipIcModel({ pins = 8, label = "IC", partNumber = "" }) {
       </mesh>
 
       {/* Laser-Etched Top Silkscreen Chip Label */}
-      <mesh position={[0, 0.142, 0]}>
-        <boxGeometry args={[bodyLength * 0.75, 0.005, 0.35]} />
-        <meshStandardMaterial
-          color="#d1d5db"
-          roughness={0.8}
-          metalness={0.1}
-          emissive="#8a94a6"
-          emissiveIntensity={0.15}
-        />
+      <mesh position={[0, 0.144, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[bodyLength * 0.78, 0.48]} />
+        <meshBasicMaterial map={getIcLabelTexture(label, partNumber)} />
       </mesh>
 
       {/* Dual Inline Pins (DIP Silver Pins) */}
@@ -2275,29 +2307,402 @@ export function HeatSinkModel() {
   );
 }
 
+/* ---------------- Distinct variants for previously shared models ---------------- */
+
+export function ZenerDiodeModel() {
+  return (
+    <group rotation={[0, 0, Math.PI / 2]}>
+      <mesh>
+        <cylinderGeometry args={[0.2, 0.2, 1.05, 20]} />
+        <meshStandardMaterial color="#38bdf8" roughness={0.22} transparent opacity={0.78} />
+      </mesh>
+      <mesh position={[0, 0.38, 0]}>
+        <cylinderGeometry args={[0.205, 0.205, 0.12, 20]} />
+        <meshStandardMaterial color="#111827" roughness={0.4} />
+      </mesh>
+      <Lead position={[0, -0.82, 0]} length={0.6} />
+      <Lead position={[0, 0.82, 0]} length={0.6} />
+    </group>
+  );
+}
+
+export function SchottkyDiodeModel() {
+  return (
+    <group rotation={[0, 0, Math.PI / 2]}>
+      <mesh>
+        <cylinderGeometry args={[0.26, 0.26, 1.15, 20]} />
+        <meshStandardMaterial color="#18181b" roughness={0.45} />
+      </mesh>
+      <mesh position={[0, 0.42, 0]}>
+        <cylinderGeometry args={[0.265, 0.265, 0.11, 20]} />
+        <meshStandardMaterial color="#f59e0b" metalness={0.75} roughness={0.28} />
+      </mesh>
+      <Lead position={[0, -0.88, 0]} length={0.6} radius={0.032} />
+      <Lead position={[0, 0.88, 0]} length={0.6} radius={0.032} />
+    </group>
+  );
+}
+
+export function LaserDiodeModel() {
+  return (
+    <group rotation={[0, 0, Math.PI / 2]}>
+      <mesh>
+        <cylinderGeometry args={[0.28, 0.28, 0.95, 20]} />
+        <meshStandardMaterial color="#d4a017" metalness={0.85} roughness={0.25} />
+      </mesh>
+      <mesh position={[0, 0.49, 0]}>
+        <cylinderGeometry args={[0.14, 0.18, 0.08, 16]} />
+        <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.6} />
+      </mesh>
+      <Lead position={[0, -0.78, -0.1]} length={0.62} />
+      <Lead position={[0, -0.78, 0.1]} length={0.62} />
+    </group>
+  );
+}
+
+export function PhotodiodeModel() {
+  return (
+    <group>
+      <mesh position={[0, 0.12, 0]}>
+        <sphereGeometry args={[0.38, 20, 16, 0, Math.PI * 2, 0, Math.PI / 1.7]} />
+        <meshStandardMaterial color="#60a5fa" transparent opacity={0.65} roughness={0.12} metalness={0.1} />
+      </mesh>
+      <mesh position={[0, -0.16, 0]}>
+        <cylinderGeometry args={[0.38, 0.38, 0.28, 20]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.35} />
+      </mesh>
+      <Lead position={[-0.14, -0.82, 0]} rotation={[Math.PI / 2, 0, 0]} length={0.86} />
+      <Lead position={[0.14, -0.92, 0]} rotation={[Math.PI / 2, 0, 0]} length={1.0} />
+    </group>
+  );
+}
+
+export function IrLedModel({ lit = false }) {
+  return (
+    <group>
+      <mesh position={[0, 0.15, 0]}>
+        <sphereGeometry args={[0.42, 20, 16, 0, Math.PI * 2, 0, Math.PI / 1.7]} />
+        <meshStandardMaterial
+          color="#4c1d95"
+          emissive={lit ? "#a855f7" : "#2e1065"}
+          emissiveIntensity={lit ? 1.0 : 0.2}
+          transparent
+          opacity={0.78}
+          roughness={0.18}
+        />
+      </mesh>
+      <mesh position={[0, -0.15, 0]}>
+        <cylinderGeometry args={[0.42, 0.42, 0.3, 20]} />
+        <meshStandardMaterial color="#3b0764" transparent opacity={0.65} roughness={0.2} />
+      </mesh>
+      <Lead position={[-0.14, -0.85, 0]} rotation={[Math.PI / 2, 0, 0]} length={0.9} />
+      <Lead position={[0.14, -1.0, 0]} rotation={[Math.PI / 2, 0, 0]} length={1.1} />
+    </group>
+  );
+}
+
+export function LedStripModel({ lit = true }) {
+  const colors = ["#ff3838", "#2fd66f", "#38bdf8"];
+  return (
+    <group>
+      <mesh>
+        <boxGeometry args={[2.2, 0.08, 0.42]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.5} />
+      </mesh>
+      {[-0.65, 0, 0.65].map((x, i) => (
+        <mesh key={i} position={[x, 0.08, 0]}>
+          <boxGeometry args={[0.24, 0.08, 0.24]} />
+          <meshStandardMaterial
+            color={colors[i]}
+            emissive={lit ? colors[i] : "#000000"}
+            emissiveIntensity={lit ? 1.2 : 0}
+          />
+        </mesh>
+      ))}
+      <Lead position={[-1.25, 0, 0]} length={0.35} />
+      <Lead position={[1.25, 0, 0]} length={0.35} />
+    </group>
+  );
+}
+
+export function TransistorPnpModel() {
+  return (
+    <group>
+      <mesh position={[0, 0.15, 0]}>
+        <cylinderGeometry args={[0.42, 0.42, 0.8, 20, 1, false, 0, Math.PI]} />
+        <meshStandardMaterial color="#27323f" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.15, -0.21]}>
+        <boxGeometry args={[0.84, 0.8, 0.02]} />
+        <meshStandardMaterial color="#10b981" roughness={0.45} />
+      </mesh>
+      {[-0.25, 0, 0.25].map((x, i) => (
+        <mesh key={i} position={[x, -0.55, 0.12]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.025, 0.025, 0.5, 8]} />
+          <meshStandardMaterial color="#c9c9c9" metalness={0.8} roughness={0.3} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export function PolyesterCapModel() {
+  return (
+    <group>
+      <mesh position={[0, 0.15, 0]}>
+        <boxGeometry args={[0.86, 0.72, 0.36]} />
+        <meshStandardMaterial color="#e04f3e" roughness={0.32} />
+      </mesh>
+      <Lead position={[-0.22, -0.52, 0]} rotation={[Math.PI / 2, 0, 0]} length={0.68} />
+      <Lead position={[0.22, -0.52, 0]} rotation={[Math.PI / 2, 0, 0]} length={0.68} />
+    </group>
+  );
+}
+
+export function VaristorModel() {
+  return (
+    <group>
+      <mesh position={[0, 0.12, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.48, 0.48, 0.18, 22]} />
+        <meshStandardMaterial color="#2563eb" roughness={0.35} />
+      </mesh>
+      <Lead position={[-0.18, -0.52, 0]} rotation={[Math.PI / 2, 0, 0]} length={0.65} />
+      <Lead position={[0.18, -0.52, 0]} rotation={[Math.PI / 2, 0, 0]} length={0.65} />
+    </group>
+  );
+}
+
+export function FerriteBeadModel() {
+  return (
+    <group rotation={[0, 0, Math.PI / 2]}>
+      <mesh>
+        <cylinderGeometry args={[0.24, 0.24, 0.85, 20]} />
+        <meshStandardMaterial color="#334155" roughness={0.75} metalness={0.15} />
+      </mesh>
+      <Lead position={[0, -0.78, 0]} length={0.72} />
+      <Lead position={[0, 0.78, 0]} length={0.72} />
+    </group>
+  );
+}
+
+export function TrimmerPotModel() {
+  return (
+    <group>
+      <mesh>
+        <boxGeometry args={[0.88, 0.78, 0.45]} />
+        <meshStandardMaterial color="#0284c7" roughness={0.42} />
+      </mesh>
+      <mesh position={[0, 0.05, 0.24]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.22, 0.22, 0.08, 18]} />
+        <meshStandardMaterial color="#e2e8f0" metalness={0.5} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 0.05, 0.29]}>
+        <boxGeometry args={[0.32, 0.06, 0.04]} />
+        <meshStandardMaterial color="#0f172a" />
+      </mesh>
+      {[-0.25, 0, 0.25].map((x, i) => (
+        <Lead key={i} position={[x, -0.58, 0]} rotation={[Math.PI / 2, 0, 0]} length={0.42} />
+      ))}
+    </group>
+  );
+}
+
+export function LithiumBatteryModel() {
+  return (
+    <group rotation={[0, 0, Math.PI / 2]}>
+      <mesh>
+        <cylinderGeometry args={[0.42, 0.42, 1.85, 24]} />
+        <meshStandardMaterial color="#1d4ed8" roughness={0.32} metalness={0.25} />
+      </mesh>
+      <mesh position={[0, 0.96, 0]}>
+        <cylinderGeometry args={[0.18, 0.18, 0.1, 16]} />
+        <meshStandardMaterial color="#d4d4d8" metalness={0.85} roughness={0.2} />
+      </mesh>
+      <mesh position={[0, 0.65, 0]}>
+        <cylinderGeometry args={[0.425, 0.425, 0.14, 24]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.4} />
+      </mesh>
+    </group>
+  );
+}
+
+export function PowerBankModel() {
+  return (
+    <group>
+      <mesh>
+        <boxGeometry args={[1.65, 0.42, 0.95]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.35} metalness={0.4} />
+      </mesh>
+      {[-0.35, -0.15, 0.05, 0.25].map((x, i) => (
+        <mesh key={i} position={[x, 0.22, 0.28]}>
+          <sphereGeometry args={[0.045, 10, 10]} />
+          <meshStandardMaterial color="#2fd66f" emissive="#2fd66f" emissiveIntensity={1.1} />
+        </mesh>
+      ))}
+      <mesh position={[0.83, 0, 0]}>
+        <boxGeometry args={[0.05, 0.18, 0.34]} />
+        <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.25} />
+      </mesh>
+    </group>
+  );
+}
+
+export function LimitSwitchModel() {
+  return (
+    <group>
+      <mesh>
+        <boxGeometry args={[1.05, 0.52, 0.48]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.55} />
+      </mesh>
+      <mesh position={[0.08, 0.38, 0]} rotation={[0, 0, 0.28]}>
+        <boxGeometry args={[1.18, 0.05, 0.18]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+      </mesh>
+      <mesh position={[-0.48, 0.55, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.1, 0.1, 0.2, 14]} />
+        <meshStandardMaterial color="#f59e0b" roughness={0.4} />
+      </mesh>
+      {[-0.35, 0, 0.35].map((x, i) => (
+        <Lead key={i} position={[x, -0.45, 0]} rotation={[Math.PI / 2, 0, 0]} length={0.4} />
+      ))}
+    </group>
+  );
+}
+
+export function ReedSwitchModel() {
+  return (
+    <group rotation={[0, 0, Math.PI / 2]}>
+      <mesh>
+        <cylinderGeometry args={[0.14, 0.14, 1.05, 16]} />
+        <meshStandardMaterial color="#e0f2fe" transparent opacity={0.42} roughness={0.12} />
+      </mesh>
+      <mesh position={[0.02, -0.14, 0]}>
+        <boxGeometry args={[0.04, 0.45, 0.08]} />
+        <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.2} />
+      </mesh>
+      <mesh position={[-0.02, 0.14, 0]}>
+        <boxGeometry args={[0.04, 0.45, 0.08]} />
+        <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.2} />
+      </mesh>
+      <Lead position={[0, -0.82, 0]} length={0.65} />
+      <Lead position={[0, 0.82, 0]} length={0.65} />
+    </group>
+  );
+}
+
+export function SolenoidModel() {
+  return (
+    <group rotation={[0, 0, Math.PI / 2]}>
+      <mesh>
+        <cylinderGeometry args={[0.4, 0.4, 1.15, 22]} />
+        <meshStandardMaterial color="#b45309" metalness={0.65} roughness={0.32} />
+      </mesh>
+      <mesh position={[0, 0.78, 0]}>
+        <cylinderGeometry args={[0.16, 0.16, 0.65, 16]} />
+        <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.2} />
+      </mesh>
+      <Lead position={[0.2, -0.78, 0]} length={0.45} />
+      <Lead position={[-0.2, -0.78, 0]} length={0.45} />
+    </group>
+  );
+}
+
+export function VibrationMotorModel() {
+  return (
+    <group>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.52, 0.52, 0.2, 24]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
+      </mesh>
+      <Lead position={[0.68, 0, -0.1]} length={0.45} />
+      <Lead position={[0.68, 0, 0.1]} length={0.45} />
+    </group>
+  );
+}
+
+export function JumperWireModel() {
+  return (
+    <group>
+      <mesh position={[0, 0.15, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <torusGeometry args={[0.68, 0.055, 8, 22, Math.PI]} />
+        <meshStandardMaterial color="#ff6f5e" roughness={0.4} />
+      </mesh>
+      <mesh position={[-0.68, 0.02, 0]}>
+        <boxGeometry args={[0.18, 0.28, 0.18]} />
+        <meshStandardMaterial color="#18181b" roughness={0.5} />
+      </mesh>
+      <mesh position={[0.68, 0.02, 0]}>
+        <boxGeometry args={[0.18, 0.28, 0.18]} />
+        <meshStandardMaterial color="#18181b" roughness={0.5} />
+      </mesh>
+    </group>
+  );
+}
+
+export function HallEffectSensorModel() {
+  return (
+    <group>
+      <mesh position={[0, 0.15, 0]}>
+        <boxGeometry args={[0.72, 0.65, 0.36]} />
+        <meshStandardMaterial color="#1f2937" roughness={0.45} />
+      </mesh>
+      <mesh position={[0, 0.18, 0.19]}>
+        <boxGeometry args={[0.54, 0.16, 0.02]} />
+        <meshStandardMaterial color="#fbbf24" metalness={0.7} roughness={0.3} />
+      </mesh>
+      {[-0.22, 0, 0.22].map((x, i) => (
+        <Lead key={i} position={[x, -0.45, 0]} rotation={[Math.PI / 2, 0, 0]} length={0.6} />
+      ))}
+    </group>
+  );
+}
+
+export function RgbLedBarModel({ lit = true }) {
+  const cols = ["#ff3838", "#ffd32a", "#2fd66f", "#38bdf8"];
+  return (
+    <group>
+      <mesh>
+        <boxGeometry args={[1.9, 0.22, 0.56]} />
+        <meshStandardMaterial color="#18202c" roughness={0.45} />
+      </mesh>
+      {cols.map((c, i) => (
+        <mesh key={i} position={[-0.63 + i * 0.42, 0.14, 0]}>
+          <boxGeometry args={[0.28, 0.1, 0.36]} />
+          <meshStandardMaterial
+            color={c}
+            emissive={lit ? c : "#000000"}
+            emissiveIntensity={lit ? 1.15 : 0}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export const MODEL_BY_TYPE = {
   resistor: ResistorModel,
-  resistor_variable: PotentiometerModel,
+  resistor_variable: TrimmerPotModel,
   capacitor_electrolytic: CapacitorElectrolyticModel,
   capacitor_ceramic: CapacitorCeramicModel,
-  polyester_capacitor: CapacitorCeramicModel,
-  varistor: CapacitorCeramicModel,
+  polyester_capacitor: PolyesterCapModel,
+  varistor: VaristorModel,
   inductor: InductorModel,
-  ferrite_bead: InductorModel,
+  ferrite_bead: FerriteBeadModel,
   potentiometer: PotentiometerModel,
   fuse: FuseModel,
   wire: WireModel,
-  jumper_wire: WireModel,
+  jumper_wire: JumperWireModel,
 
   led: LedModel,
-  ir_led: LedModel,
-  laser_diode: DiodeModel,
+  ir_led: IrLedModel,
+  led_strip: LedStripModel,
+  laser_diode: LaserDiodeModel,
   diode: DiodeModel,
-  zener_diode: DiodeModel,
-  schottky_diode: DiodeModel,
+  zener_diode: ZenerDiodeModel,
+  schottky_diode: SchottkyDiodeModel,
   transistor: TransistorModel,
   transistor_npn: TransistorModel,
-  transistor_pnp: TransistorModel,
+  transistor_pnp: TransistorPnpModel,
   mosfet: MosfetModel,
   voltage_regulator: VoltageRegulatorModel,
 
@@ -2318,28 +2723,28 @@ export const MODEL_BY_TYPE = {
 
   battery_9v: Battery9vModel,
   battery_aa: BatteryAaModel,
-  lithium_battery: BatteryAaModel,
+  lithium_battery: LithiumBatteryModel,
   solar_panel: SolarPanelModel,
-  power_bank: BenchPsuModel,
+  power_bank: PowerBankModel,
 
   switch: SwitchModel,
   push_button: PushButtonModel,
   relay: RelayModel,
   dip_switch: DipSwitchModel,
-  limit_switch: SwitchModel,
-  reed_switch: SwitchModel,
+  limit_switch: LimitSwitchModel,
+  reed_switch: ReedSwitchModel,
 
   buzzer: BuzzerModel,
   dc_motor: DcMotorModel,
-  solenoid: DcMotorModel,
-  vibration_motor: DcMotorModel,
+  solenoid: SolenoidModel,
+  vibration_motor: VibrationMotorModel,
   speaker: SpeakerModel,
 
   ldr: LdrModel,
   thermistor: ThermistorModel,
   temperature_sensor: To92SensorModel,
-  photodiode: DiodeModel,
-  hall_effect_sensor: To92SensorModel,
+  photodiode: PhotodiodeModel,
+  hall_effect_sensor: HallEffectSensorModel,
   accelerometer: AccelerometerIcModel,
   soil_moisture_sensor: SoilMoistureSensorModel,
   flame_sensor: FlameSensorModel,
@@ -2394,7 +2799,7 @@ export const MODEL_BY_TYPE = {
   lcd_display: LcdDisplayModel,
   oled_display: OledDisplayModel,
   led_matrix: LedMatrixModel,
-  rgb_led_display: LedMatrixModel,
+  rgb_led_display: RgbLedBarModel,
   nixie_tube: NixieTubeModel,
 
   servo_motor: ServoMotorModel,

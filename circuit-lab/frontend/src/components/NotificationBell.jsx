@@ -20,7 +20,9 @@ export default function NotificationBell() {
 
   useEffect(() => {
     load();
-    const interval = setInterval(load, POLL_MS);
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, POLL_MS);
     return () => clearInterval(interval);
   }, []);
 

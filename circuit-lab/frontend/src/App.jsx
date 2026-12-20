@@ -1,8 +1,7 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
 import { AuthProvider } from "./context/AuthContext";
-import { PerformanceProvider, usePerformance } from "./context/PerformanceContext";
+import { PerformanceProvider } from "./context/PerformanceContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
 import CustomCursor from "./components/CustomCursor";
@@ -10,20 +9,35 @@ import PageTransition from "./components/PageTransition";
 import { ZapIcon } from "./components/icons/SvgIcons";
 
 // Code splitting / Lazy-loaded route chunks
-const Login = lazy(() => import("./pages/Login"));
-const Register = lazy(() => import("./pages/Register"));
-const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
-const Dashboard = lazy(() => import("./pages/Dashboard"));
-const Components = lazy(() => import("./pages/Components"));
-const Builder = lazy(() => import("./pages/Builder"));
-const Tutorials = lazy(() => import("./pages/Tutorials"));
-const Share = lazy(() => import("./pages/Share"));
-const CircuitView = lazy(() => import("./pages/CircuitView"));
-const Profile = lazy(() => import("./pages/Profile"));
-const FollowList = lazy(() => import("./components/FollowList"));
-const PeopleSearch = lazy(() => import("./components/PeopleSearch"));
-const Admin = lazy(() => import("./pages/Admin"));
-const AdminLogin = lazy(() => import("./pages/AdminLogin"));
+const loadLogin = () => import("./pages/Login");
+const loadRegister = () => import("./pages/Register");
+const loadVerifyEmail = () => import("./pages/VerifyEmail");
+const loadDashboard = () => import("./pages/Dashboard");
+const loadComponents = () => import("./pages/Components");
+const loadBuilder = () => import("./pages/Builder");
+const loadTutorials = () => import("./pages/Tutorials");
+const loadShare = () => import("./pages/Share");
+const loadCircuitView = () => import("./pages/CircuitView");
+const loadProfile = () => import("./pages/Profile");
+const loadFollowList = () => import("./components/FollowList");
+const loadPeopleSearch = () => import("./components/PeopleSearch");
+const loadAdmin = () => import("./pages/Admin");
+const loadAdminLogin = () => import("./pages/AdminLogin");
+
+const Login = lazy(loadLogin);
+const Register = lazy(loadRegister);
+const VerifyEmail = lazy(loadVerifyEmail);
+const Dashboard = lazy(loadDashboard);
+const Components = lazy(loadComponents);
+const Builder = lazy(loadBuilder);
+const Tutorials = lazy(loadTutorials);
+const Share = lazy(loadShare);
+const CircuitView = lazy(loadCircuitView);
+const Profile = lazy(loadProfile);
+const FollowList = lazy(loadFollowList);
+const PeopleSearch = lazy(loadPeopleSearch);
+const Admin = lazy(loadAdmin);
+const AdminLogin = lazy(loadAdminLogin);
 
 function RouteSuspenseFallback() {
   return (
@@ -39,19 +53,41 @@ function RouteSuspenseFallback() {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <ZapIcon size={18} color="var(--primary)" /> Initializing CircuitLab...
+        <ZapIcon size={18} color="var(--primary)" /> Loading CircuitLab...
       </div>
     </div>
   );
 }
 
-function AnimatedRoutes() {
-  const location = useLocation();
-  const { isLowEnd } = usePerformance();
+// Prefetch primary authenticated routes during idle time so clicking nav links is instant
+function RoutePrefetcher() {
+  useEffect(() => {
+    const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+    if (saveData) return;
 
-  const routesContent = (
+    const prefetch = () => {
+      loadDashboard().catch(() => {});
+      loadComponents().catch(() => {});
+      loadBuilder().catch(() => {});
+      loadShare().catch(() => {});
+    };
+
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(prefetch, { timeout: 2500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const t = setTimeout(prefetch, 1200);
+    return () => clearTimeout(t);
+  }, []);
+  return null;
+}
+
+function AppRoutes() {
+  const location = useLocation();
+
+  return (
     <Suspense fallback={<RouteSuspenseFallback />}>
-      <Routes location={location} key={location.pathname}>
+      <Routes location={location}>
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<PageTransition><Login /></PageTransition>} />
         <Route path="/register" element={<PageTransition><Register /></PageTransition>} />
@@ -164,13 +200,6 @@ function AnimatedRoutes() {
       </Routes>
     </Suspense>
   );
-
-  // On low devices skip AnimatePresence wait overhead to make page switches instantaneous
-  if (isLowEnd) {
-    return routesContent;
-  }
-
-  return <AnimatePresence mode="wait">{routesContent}</AnimatePresence>;
 }
 
 export default function App() {
@@ -178,8 +207,9 @@ export default function App() {
     <BrowserRouter>
       <PerformanceProvider>
         <CustomCursor />
+        <RoutePrefetcher />
         <AuthProvider>
-          <AnimatedRoutes />
+          <AppRoutes />
         </AuthProvider>
       </PerformanceProvider>
     </BrowserRouter>

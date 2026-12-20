@@ -4,9 +4,13 @@ import { AnimatePresence, motion } from "framer-motion";
 import AppShell from "../components/AppShell";
 import NewCircuitModal from "../components/NewCircuitModal";
 import { useAuth } from "../context/AuthContext";
+import { usePerformance } from "../context/PerformanceContext";
 import { timeAgo } from "../utils/timeAgo";
 import client from "../api/client";
 import { WaveHandIcon } from "../components/icons/SvgIcons";
+
+// Simple stale-while-revalidate memory cache so returning to Dashboard is instant
+let cachedProjectsList = null;
 
 const RUN_STATUS = {
   complete: { label: "Working", color: "var(--primary)" },
@@ -50,13 +54,23 @@ function runBadge(project) {
 // Counts up from 0 to `value` whenever value changes - used on the stat cards
 // so the dashboard feels alive instead of just printing static numbers.
 function AnimatedNumber({ value }) {
-  const [display, setDisplay] = useState(0);
-  const fromRef = useRef(0);
+  const { isLowEnd } = usePerformance();
+  const [display, setDisplay] = useState(value);
+  const fromRef = useRef(value);
 
   useEffect(() => {
+    if (isLowEnd) {
+      fromRef.current = value;
+      setDisplay(value);
+      return;
+    }
     const from = fromRef.current;
     const to = value;
-    const duration = 500;
+    if (from === to) {
+      setDisplay(to);
+      return;
+    }
+    const duration = 280;
     const start = performance.now();
     let raf;
 
@@ -69,8 +83,7 @@ function AnimatedNumber({ value }) {
     }
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }, [value, isLowEnd]);
 
   return <>{display}</>;
 }
@@ -240,8 +253,8 @@ function DeleteConfirmModal({ project, onCancel, onConfirm, deleting }) {
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [projects, setProjects] = useState(() => cachedProjectsList || []);
+  const [loading, setLoading] = useState(() => cachedProjectsList === null);
   const [modalOpen, setModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -261,7 +274,11 @@ export default function Dashboard() {
   function loadProjects() {
     client
       .get("/projects")
-      .then((res) => setProjects(res.data.projects))
+      .then((res) => {
+        const list = res.data.projects || [];
+        cachedProjectsList = list;
+        setProjects(list);
+      })
       .finally(() => setLoading(false));
   }
 
@@ -349,7 +366,11 @@ export default function Dashboard() {
     setDeleting(true);
     try {
       await client.delete(`/projects/${deleteTarget.id}`);
-      setProjects((ps) => ps.filter((p) => p.id !== deleteTarget.id));
+      setProjects((ps) => {
+        const next = ps.filter((p) => p.id !== deleteTarget.id);
+        cachedProjectsList = next;
+        return next;
+      });
       showToast("Circuit deleted");
       setDeleteTarget(null);
     } catch (err) {
@@ -468,27 +489,20 @@ export default function Dashboard() {
             )}
 
             {!loading && visibleProjects.length > 0 && (
-              <motion.div style={styles.list} variants={gridVariants} initial="hidden" animate="show" layout>
-                <AnimatePresence initial={false}>
-                  {visibleProjects.map((p) => {
-                    const badge = runBadge(p);
-                    const isRenaming = renamingId === p.id;
-                    return (
-                      <MotionLink
-                        key={p.id}
-                        to={`/builder/${p.id}`}
-                        style={styles.row}
-                        layout
-                        variants={cardVariants}
-                        initial="hidden"
-                        animate="show"
-                        exit="exit"
-                        whileHover={{ borderColor: "var(--primary)", x: 2 }}
-                        transition={{ duration: 0.15 }}
-                        onClick={(e) => {
-                          if (isRenaming) e.preventDefault();
-                        }}
-                      >
+              <div style={styles.list}>
+                {visibleProjects.map((p) => {
+                  const badge = runBadge(p);
+                  const isRenaming = renamingId === p.id;
+                  return (
+                    <Link
+                      key={p.id}
+                      to={`/builder/${p.id}`}
+                      className="dashboard-row card-content-visibility"
+                      style={styles.row}
+                      onClick={(e) => {
+                        if (isRenaming) e.preventDefault();
+                      }}
+                    >
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                             {isRenaming ? (
@@ -534,11 +548,10 @@ export default function Dashboard() {
                             />
                           )}
                         </div>
-                      </MotionLink>
+                      </Link>
                     );
                   })}
-                </AnimatePresence>
-              </motion.div>
+              </div>
             )}
           </div>
 
@@ -598,7 +611,7 @@ export default function Dashboard() {
 
 function StatCard({ label, value, sub, accent }) {
   return (
-    <motion.div variants={cardVariants} style={styles.statCard} whileHover={{ y: -2, borderColor: accent }}>
+    <motion.div variants={cardVariants} className="stat-card-anim" style={styles.statCard} whileHover={{ borderColor: accent }}>
       <div style={{ ...styles.statAccentBar, background: accent }} />
       <div className="eyebrow" style={{ color: accent }}>
         {label}

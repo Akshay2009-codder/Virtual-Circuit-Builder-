@@ -5,99 +5,36 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="18ec7e2b-695b-4e0a-9aa1-5df37d72c61a" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/backend/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/backend/admin.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/backend/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/backend/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/backend/auth.py" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/backend/auth.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/backend/community.py" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/backend/community.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/backend/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/backend/config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/backend/invites.py" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/backend/invites.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/backend/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/backend/models.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/backend/projects.py" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/backend/projects.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/App.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/3d/PartModels.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/3d/PartModels.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/3d/PartViewer.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/3d/PartViewer.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/AdminRoute.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/AdminRoute.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/backend/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/backend/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/backend/simulate.py" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/backend/simulate.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/.env.production" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/.env.production" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/api/client.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/api/client.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/CustomCursor.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/CustomCursor.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/FollowList.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/FollowList.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/NewCircuitModal.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/NewCircuitModal.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/NotificationBell.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/NotificationBell.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/OtpPanel.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/OtpPanel.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/PageTransition.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/PageTransition.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/PartIcon.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/PartIcon.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/PeopleSearch.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/PeopleSearch.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/ShareModal.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/ShareModal.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder/BoardCodeEditor.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder/BoardCodeEditor.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/admin/AdminShell.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/admin/AdminShell.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder/ComponentPalette.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder/ComponentPalette.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder/MeasurementsPanel.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder/MeasurementsPanel.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/Card3DCanvas.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/Card3DCanvas.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/Circuit3DViewModal.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/Circuit3DViewModal.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/PlacedPart3D.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/PlacedPart3D.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/frustumCuller.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/frustumCuller.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/geometryDisposer.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/geometryDisposer.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/heatMapShader.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/heatMapShader.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/icPinMapper.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/icPinMapper.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/ledGlowShader.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/ledGlowShader.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/logicAnalyzerProbe.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/logicAnalyzerProbe.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/multimeterProbeIndicator.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/multimeterProbeIndicator.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/oscilloscopeOverlay.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/oscilloscopeOverlay.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/pinShadowLighting.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/pinShadowLighting.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/raycast.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/raycast.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/selectionBoxHelper.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/selectionBoxHelper.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/snapToGridHelper.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/snapToGridHelper.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/terminalRaycaster.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/terminalRaycaster.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/wireArcCalculator.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/wireArcCalculator.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/wireMaterialConfig.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/wireMaterialConfig.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/a4988DriverSpecs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/a4988DriverSpecs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/acs712Specs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/acs712Specs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/bjtTransistorSpecs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/bjtTransistorSpecs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/categoryColors.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/categoryColors.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/dipSwitchSchema.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/dipSwitchSchema.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/esp32SocSpecs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/esp32SocSpecs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/hcsr04Specs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/hcsr04Specs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/ic74HC00Specs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/ic74HC00Specs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/l298nMotorDriverSpecs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/l298nMotorDriverSpecs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/mcp4725Specs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/mcp4725Specs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/neonAccents.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/neonAccents.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/rgbLedSchema.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/rgbLedSchema.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/rotaryEncoderSchema.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/rotaryEncoderSchema.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/schottkyDiodeSpecs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/schottkyDiodeSpecs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/ssd1306OledSpecs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/ssd1306OledSpecs.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/Scene3D.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/Scene3D.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/Wire3D.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/components/builder3d/Wire3D.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/themePalette.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/themePalette.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/uln2003Specs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/uln2003Specs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/zenerDiodeSpecs.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/constants/zenerDiodeSpecs.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/context/ToastContext.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/context/ToastContext.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useAutoWireRouter.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useAutoWireRouter.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useBreadboardHighlight.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useBreadboardHighlight.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useComponentSearch.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useComponentSearch.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useComponentTooltip.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useComponentTooltip.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useFormValidation.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useFormValidation.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useGridZoomPan.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useGridZoomPan.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useKeyboardShortcuts.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useKeyboardShortcuts.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useMagneticCursor.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useMagneticCursor.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useMultimeterOverlay.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/hooks/useMultimeterOverlay.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/AdminLogin.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/AdminLogin.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/context/PerformanceContext.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/context/PerformanceContext.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/index.css" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/index.css" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/Builder.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/Builder.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/CircuitView.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/CircuitView.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/Components.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/Components.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/Profile.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/Profile.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/Share.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/Share.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/Tutorials.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/Tutorials.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/VerifyEmail.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/pages/VerifyEmail.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/__tests__/kclMatrix.test.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/__tests__/kclMatrix.test.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/__tests__/mnaMatrix.test.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/__tests__/mnaMatrix.test.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/acCapacitanceSolver.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/acCapacitanceSolver.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/arduinoRuntime.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/arduinoRuntime.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/circuitJsonValidator.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/circuitJsonValidator.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/diodeModelHelper.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/diodeModelHelper.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/floatingNodeValidator.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/floatingNodeValidator.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/fmSynthesizer.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/fmSynthesizer.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/frequencyAnalyzer.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/frequencyAnalyzer.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/inductorSolver.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/inductorSolver.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/matrixIndexer.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/matrixIndexer.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/matrixUpdater.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/matrixUpdater.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/modalBackdropHandler.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/modalBackdropHandler.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/opAmpModel.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/opAmpModel.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/resistorCalculator.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/resistorCalculator.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/singularityResolver.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/singularityResolver.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/svgSchematicExporter.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/svgSchematicExporter.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/terminalValidator.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/terminalValidator.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/thdEstimator.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/thdEstimator.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/timeAgo.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/timeAgo.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/zIndexResolver.js" beforeDir="false" afterPath="$PROJECT_DIR$/circuit-lab/frontend/src/utils/zIndexResolver.js" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -182,7 +119,7 @@
       <breakpoints>
         <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
           <url>file://$PROJECT_DIR$/circuit-lab/backend/app.py</url>
-          <line>20</line>
+          <line>79</line>
           <option name="timeStamp" value="2" />
         </line-breakpoint>
       </breakpoints>

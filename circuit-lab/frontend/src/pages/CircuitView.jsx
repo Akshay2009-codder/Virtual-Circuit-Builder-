@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import Scene3D from "../components/builder3d/Scene3D";
 import client from "../api/client";
+import { DEMO_PROJECTS } from "./Share";
 import { PlayIcon, HeartIcon, EyeIcon, ResultStatusIcon } from "../components/icons/SvgIcons";
 
 const noop = () => {};
@@ -30,9 +31,23 @@ export default function CircuitView() {
   const [simResult, setSimResult] = useState(null);
   const [simRunning, setSimRunning] = useState(false);
 
+  const isDemo = String(id).startsWith("demo-");
+
   useEffect(() => {
     setLoading(true);
     setError("");
+    if (isDemo) {
+      const demo = DEMO_PROJECTS.find((p) => p.id === id);
+      if (demo) {
+        setProject(demo);
+        setStats(demo);
+        setComments([]);
+      } else {
+        setError("This circuit isn't public, or doesn't exist.");
+      }
+      setLoading(false);
+      return;
+    }
     Promise.all([
       client.get(`/projects/${id}`),
       client.get(`/community/projects/${id}`),
@@ -45,9 +60,13 @@ export default function CircuitView() {
       })
       .catch(() => setError("This circuit isn't public, or doesn't exist."))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, isDemo]);
 
   async function toggleLike() {
+    if (isDemo) {
+      setStats((s) => (s ? { ...s, liked_by_me: !s.liked_by_me, like_count: s.like_count + (s.liked_by_me ? -1 : 1) } : s));
+      return;
+    }
     const res = await client.post(`/community/projects/${id}/like`);
     setStats((s) => ({ ...s, liked_by_me: res.data.liked, like_count: res.data.like_count }));
   }
@@ -58,6 +77,12 @@ export default function CircuitView() {
     if (!body) return;
     setPosting(true);
     try {
+      if (isDemo) {
+        setComments((c) => [...c, { id: `demo-c-${Date.now()}`, author_name: "You", body, created_at: new Date().toISOString() }]);
+        setCommentText("");
+        setStats((s) => ({ ...s, comment_count: (s?.comment_count || 0) + 1 }));
+        return;
+      }
       const res = await client.post(`/community/projects/${id}/comments`, { body });
       setComments((c) => [...c, res.data.comment]);
       setCommentText("");
@@ -73,7 +98,8 @@ export default function CircuitView() {
     setSimRunning(true);
     setSimResult(null);
     try {
-      const res = await client.post(`/projects/${id}/simulate/live`, {
+      const endpoint = isDemo ? `/projects/simulate/live` : `/projects/${id}/simulate/live`;
+      const res = await client.post(endpoint, {
         nodes: project.circuit_json?.nodes || [],
         edges: project.circuit_json?.edges || [],
       });

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
-from models import db, Project, ProjectCollaborator
+from models import db, Project, ProjectCollaborator, User
 from mna_solver import solve_circuit
 
 simulate_bp = Blueprint("simulate", __name__, url_prefix="/api/projects")
@@ -18,7 +18,7 @@ def _accessible_project(project_id, user_id):
     if str(project.user_id) == str(user_id):
         return project
     is_collaborator = ProjectCollaborator.query.filter_by(
-        project_id=project_id, user_id=user_id
+        project_id=project_id, user_id=int(user_id)
     ).first()
     return project if is_collaborator else None
 
@@ -109,10 +109,20 @@ def _run_solve(nodes, edges):
 def simulate_circuit(project_id):
     """One-shot 'Run circuit' - reads the saved project, solves it, and
     records the result (last_run_status/run_count) like a real test run."""
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     project = _accessible_project(project_id, user_id)
     if not project:
         return jsonify({"error": "Project not found."}), 404
+
+    # Allow single-request save + simulate from the builder
+    data = request.get_json(silent=True) or {}
+    if isinstance(data, dict) and data.get("circuit_json") is not None:
+        if data.get("name") is not None:
+            project.name = str(data["name"]).strip() or project.name
+        if data.get("description") is not None:
+            project.description = str(data["description"])
+        project.circuit_json = data["circuit_json"]
+        project.updated_at = datetime.now(timezone.utc)
 
     circuit = project.circuit_json or {"nodes": [], "edges": []}
     nodes = circuit.get("nodes", [])
@@ -135,6 +145,24 @@ def simulate_circuit(project_id):
     }), 200
 
 
+@simulate_bp.post("/simulate/live")
+@jwt_required()
+def simulate_live_unsaved():
+    """Stateless live simulation for unsaved circuits in the Builder."""
+    data = request.get_json(silent=True) or {}
+    nodes = data.get("nodes") or []
+    edges = data.get("edges") or []
+    status, message, readings, powered_ids, suggestions, pin_voltages = _run_solve(nodes, edges)
+    return jsonify({
+        "status": status,
+        "message": message,
+        "poweredIds": powered_ids,
+        "suggestions": suggestions,
+        "readings": readings,
+        "pinVoltages": pin_voltages,
+    }), 200
+
+
 @simulate_bp.post("/<int:project_id>/simulate/live")
 @jwt_required()
 def simulate_live(project_id):
@@ -146,8 +174,12 @@ def simulate_live(project_id):
     Deliberately does NOT touch last_run_status/run_count/db.session.commit -
     only the explicit 'Run circuit' button counts as a real test run.
     """
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     project = _accessible_project(project_id, user_id)
+    if not project:
+        viewer = User.query.get(user_id)
+        if viewer and viewer.is_admin:
+            project = Project.query.filter_by(id=project_id).first()
     if not project:
         # not owned/shared with this user - but anyone can test-run a public
         # circuit read-only, same as viewing one (see CircuitView.jsx)

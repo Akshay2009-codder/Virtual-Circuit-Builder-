@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 
-from models import db, User
+from models import db, User, SystemSetting
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -30,6 +30,13 @@ def _placeholder_email(username):
 
 @auth_bp.post("/register")
 def register():
+    reg_setting = SystemSetting.query.get("user_registrations_enabled")
+    if reg_setting and reg_setting.value_json is False:
+        return jsonify({"error": "New user registrations are currently disabled by the administrator."}), 403
+    maint_setting = SystemSetting.query.get("maintenance_mode")
+    if maint_setting and maint_setting.value_json is True:
+        return jsonify({"error": "CircuitLab is currently in maintenance mode."}), 503
+
     data = request.get_json(silent=True) or {}
     print(f"[register] raw data received: {data!r}")
     name = (data.get("name") or "").strip()
@@ -79,6 +86,10 @@ def login():
     if not user.is_verified:
         return jsonify({"error": "This account is not verified. Please contact support."}), 403
 
+    maint_setting = SystemSetting.query.get("maintenance_mode")
+    if maint_setting and maint_setting.value_json is True and not user.is_admin:
+        return jsonify({"error": "CircuitLab is in maintenance mode. Only admins can sign in right now."}), 503
+
     token = create_access_token(identity=str(user.id))
     return jsonify({"token": token, "user": user.to_dict()}), 200
 
@@ -86,7 +97,7 @@ def login():
 @auth_bp.get("/me")
 @jwt_required()
 def me():
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     user = User.query.get(user_id)
     if not user:
         return jsonify({"error": "User not found."}), 404

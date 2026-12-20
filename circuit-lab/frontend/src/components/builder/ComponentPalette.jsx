@@ -1,17 +1,6 @@
-import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { memo, useMemo, useState } from "react";
 import PartIcon from "../PartIcon";
 import { CATEGORY_COLOR } from "../../constants/categoryColors";
-
-const listVariants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.03 } },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, x: 10 },
-  show: { opacity: 1, x: 0, transition: { duration: 0.22, ease: "easeOut" } },
-};
 
 // A small IoT starter kit - the parts most real sensor/actuator projects
 // begin with - pinned at the top so a new student isn't stuck scrolling
@@ -47,7 +36,7 @@ const CATEGORY_LABEL = {
   display: "Displays",
 };
 
-export default function ComponentPalette({ components, loading }) {
+function ComponentPalette({ components, loading }) {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
 
@@ -71,29 +60,22 @@ export default function ComponentPalette({ components, loading }) {
     [components, isSearching]
   );
 
-  const filtered = components.filter((c) => {
-    const matchesQuery =
-      !query ||
-      c.name.toLowerCase().includes(query.toLowerCase()) ||
-      c.category.toLowerCase().includes(query.toLowerCase());
-    const matchesCategory = activeCategory === "all" || c.category === activeCategory;
-    return matchesQuery && matchesCategory;
-  });
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return components.filter((c) => {
+      const matchesQuery =
+        !q || c.name.toLowerCase().includes(q) || c.category.toLowerCase().includes(q);
+      const matchesCategory = activeCategory === "all" || c.category === activeCategory;
+      return matchesQuery && matchesCategory;
+    });
+  }, [components, query, activeCategory]);
 
   function renderCard(c) {
     const catColor = CATEGORY_COLOR[c.category] || "var(--accent)";
     return (
-      <div key={c.key} draggable onDragStart={(e) => onDragStart(e, c)}>
-        <motion.div
-          variants={itemVariants}
-          whileHover={{
-            scale: 1.025,
-            borderColor: catColor,
-            x: -2,
-            boxShadow: `0 4px 16px rgba(0,0,0,0.4), 0 0 10px ${catColor}33`,
-          }}
-          whileTap={{ scale: 0.96, cursor: "grabbing" }}
-          transition={{ duration: 0.15 }}
+      <div key={c.key} className="palette-item-cv" draggable onDragStart={(e) => onDragStart(e, c)}>
+        <div
+          className="cl-palette-item"
           style={{
             ...styles.item,
             borderLeft: `3px solid ${catColor}`,
@@ -104,7 +86,7 @@ export default function ComponentPalette({ components, loading }) {
             <span style={styles.itemName}>{c.name}</span>
             <span style={{ ...styles.itemCategory, color: catColor }}>{c.category}</span>
           </div>
-        </motion.div>
+        </div>
       </div>
     );
   }
@@ -157,9 +139,9 @@ export default function ComponentPalette({ components, loading }) {
           <div className="eyebrow" style={{ margin: "14px 0 8px", fontSize: 10 }}>
             IoT starter kit
           </div>
-          <motion.div style={styles.list} variants={listVariants} initial="hidden" animate="show">
+          <div style={styles.list}>
             {starterParts.map(renderCard)}
-          </motion.div>
+          </div>
         </>
       )}
 
@@ -169,15 +151,17 @@ export default function ComponentPalette({ components, loading }) {
         </div>
       )}
 
-      <motion.div style={styles.list} variants={listVariants} initial="hidden" animate="show">
+      <div style={styles.list}>
         {filtered.map(renderCard)}
         {!loading && filtered.length === 0 && (
           <p style={{ color: "var(--text-faint)", fontSize: 12.5 }}>No parts match "{query}"</p>
         )}
-      </motion.div>
+      </div>
     </div>
   );
 }
+
+export default memo(ComponentPalette);
 
 const styles = {
   panel: {

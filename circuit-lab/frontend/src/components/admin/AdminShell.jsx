@@ -62,7 +62,7 @@ export default function AdminShell({ children, activeTab, onSelectTab, statsData
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={styles.adminUserPill}>Akshay_07</span>
+          <span style={styles.adminUserPill}>{user?.username || "akshay_07"}</span>
           <button onClick={handleLogout} style={styles.logoutBtnSmall} title="Sign Out">
             Sign out
           </button>

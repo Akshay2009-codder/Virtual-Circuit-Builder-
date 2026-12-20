@@ -1,13 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Grid, Environment } from "@react-three/drei";
+import { OrbitControls, Grid } from "@react-three/drei";
 import { motion, AnimatePresence } from "framer-motion";
 import PlacedPart3D from "./PlacedPart3D";
 import Wire3D from "./Wire3D";
 import { getTerminalWorldPos } from "../../constants/defaultComponentPins";
 import CommentsModal from "../CommentsModal";
 import client from "../../api/client";
+import { usePerformance } from "../../context/PerformanceContext";
 
 const RESULT_STYLE = {
   complete: { background: "rgba(47, 214, 111, 0.15)", color: "#2fd66f", border: "1px solid rgba(47, 214, 111, 0.4)" },
@@ -18,8 +19,16 @@ const RESULT_STYLE = {
 };
 
 function Full3DScene({ nodes = [], edges = [], autoRotate, onToggleNode, poweredIds = new Set(), readings = {} }) {
+  const { isLowEnd, shadowsEnabled, shadowMapSize } = usePerformance();
+
+  const nodeMap = useMemo(() => {
+    const m = new Map();
+    for (const n of nodes) m.set(n.id, n);
+    return m;
+  }, [nodes]);
+
   function getPos(nodeId, terminal) {
-    const n = nodes.find((x) => x.id === nodeId);
+    const n = nodeMap.get(nodeId);
     if (!n) return [0, 0.132, 0];
     return getTerminalWorldPos(n, terminal, false);
   }
@@ -29,47 +38,48 @@ function Full3DScene({ nodes = [], edges = [], autoRotate, onToggleNode, powered
       <color attach="background" args={["#080c10"]} />
       <fog attach="fog" args={["#080c10", 14, 32]} />
 
-      <Environment preset="city" resolution={256} background={false} />
-
-      <ambientLight intensity={0.28} />
-      <hemisphereLight args={["#ffffff", "#121820", 0.25]} />
+      <ambientLight intensity={isLowEnd ? 0.72 : 0.48} />
+      <hemisphereLight args={["#ffffff", "#121820", 0.4]} />
 
       {/* Main Studio Key Light matching Builder */}
       <directionalLight
         position={[6, 9, 4]}
-        intensity={2.8}
-        castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-        shadow-bias={-0.0003}
+        intensity={2.2}
+        castShadow={shadowsEnabled}
+        shadow-mapSize-width={shadowMapSize}
+        shadow-mapSize-height={shadowMapSize}
+        shadow-bias={-0.0004}
       />
-      <directionalLight position={[-6, 4, -4]} intensity={0.35} color="#5f8ab8" />
-      <directionalLight position={[0, 4, -6]} intensity={0.65} color="#45d8c4" />
-      <pointLight position={[0, 1.2, 0]} intensity={0.4} distance={6} color="#1f9a51" />
+      <directionalLight position={[-6, 4, -4]} intensity={0.4} color="#5f8ab8" />
+      <directionalLight position={[0, 4, -6]} intensity={0.55} color="#45d8c4" />
 
-      {/* Workbench Base Platform - Clean Bevel Surface without sharp dark border lines */}
-      <mesh position={[0, -0.2, 0]} receiveShadow castShadow>
+      {/* Workbench Base Platform */}
+      <mesh position={[0, -0.2, 0]} receiveShadow={shadowsEnabled} raycast={() => null}>
         <boxGeometry args={[16, 0.38, 12]} />
-        <meshStandardMaterial color="#161c24" roughness={0.4} metalness={0.25} envMapIntensity={0.8} />
+        <meshStandardMaterial color="#161c24" roughness={0.45} metalness={0.2} />
       </mesh>
 
       {/* ESD Electronics Working Mat Surface */}
-      <mesh position={[0, 0.005, 0]} receiveShadow castShadow>
+      <mesh position={[0, 0.005, 0]} receiveShadow={shadowsEnabled} raycast={() => null}>
         <boxGeometry args={[12.4, 0.03, 12.4]} />
-        <meshStandardMaterial color="#0e1713" roughness={0.55} metalness={0.15} envMapIntensity={0.6} />
+        <meshStandardMaterial color="#0e1713" roughness={0.55} metalness={0.14} />
       </mesh>
 
-      <Grid
-        args={[12, 12]}
-        cellSize={0.5}
-        cellThickness={0.6}
-        cellColor="#25382c"
-        sectionSize={2.5}
-        sectionThickness={1.2}
-        sectionColor="#2fd66f"
-        fadeDistance={14}
-        position={[0, 0.022, 0]}
-      />
+      {isLowEnd ? (
+        <gridHelper args={[12, 24, "#2fd66f", "#25382c"]} position={[0, 0.022, 0]} />
+      ) : (
+        <Grid
+          args={[12, 12]}
+          cellSize={0.5}
+          cellThickness={0.6}
+          cellColor="#25382c"
+          sectionSize={2.5}
+          sectionThickness={1.2}
+          sectionColor="#2fd66f"
+          fadeDistance={14}
+          position={[0, 0.022, 0]}
+        />
+      )}
 
       {/* 3D Nodes */}
       {nodes.map((n) => {
@@ -130,6 +140,7 @@ export default function Circuit3DViewModal({
   onLikeToggle,
   onShare,
 }) {
+  const { isLowEnd, dpr, shadowsEnabled } = usePerformance();
   const [autoRotate, setAutoRotate] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [showPartsList, setShowPartsList] = useState(false);
@@ -313,12 +324,13 @@ export default function Circuit3DViewModal({
             <div style={styles.canvasContainer}>
               <Canvas
                 camera={{ position: [2.5, 4.2, 5.8], fov: 42 }}
-                dpr={[1, 2]}
-                shadows="soft"
+                dpr={dpr}
+                shadows={shadowsEnabled}
                 gl={{
                   toneMapping: THREE.ACESFilmicToneMapping,
                   toneMappingExposure: 1.25,
-                  antialias: true,
+                  antialias: !isLowEnd,
+                  powerPreference: "high-performance",
                 }}
                 style={{ width: "100%", height: "100%" }}
               >

@@ -31,10 +31,10 @@ export default function Login() {
     setStatus("loading");
     try {
       const data = await login(form.username.trim().toLowerCase(), form.password);
-      // swipe the whole page up and out, then navigate once it's clear
+      // smooth swipe up and out, then navigate right as it clears
       setLoggedIn(true);
       const target = data?.user?.is_admin ? "/admin" : "/dashboard";
-      setTimeout(() => navigate(target), 550);
+      setTimeout(() => navigate(target), 280);
     } catch (err) {
       setStatus("error");
       setFormError(err.response?.data?.error || "Couldn't sign in. Check your details and try again.");
@@ -45,7 +45,7 @@ export default function Login() {
   return (
     <motion.div
       animate={loggedIn ? { y: "-100vh", opacity: 0 } : { y: 0, opacity: 1 }}
-      transition={{ duration: 0.55, ease: [0.65, 0, 0.35, 1] }}
+      transition={{ duration: 0.3, ease: [0.65, 0, 0.35, 1] }}
     >
       <AuthLayout eyebrow="Sign in" title="Welcome back">
         <form onSubmit={handleSubmit}>

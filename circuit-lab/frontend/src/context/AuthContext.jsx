@@ -1,59 +1,107 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, useMemo, useCallback } from "react";
 import client from "../api/client";
 
 const AuthContext = createContext(null);
+const USER_CACHE_KEY = "cl_user";
+
+function readCachedUser() {
+  try {
+    const token = localStorage.getItem("cl_token");
+    if (!token) return null;
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedUser(u) {
+  try {
+    if (u) localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
+    else localStorage.removeItem(USER_CACHE_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cachedUser = useMemo(() => readCachedUser(), []);
+  const [user, setUser] = useState(cachedUser);
+  // Only block rendering when we have a token but no cached user yet
+  const [loading, setLoading] = useState(() => {
+    const token = localStorage.getItem("cl_token");
+    return Boolean(token && !cachedUser);
+  });
 
   useEffect(() => {
     const token = localStorage.getItem("cl_token");
     if (!token) {
+      setUser(null);
+      saveCachedUser(null);
       setLoading(false);
       return;
     }
+    let active = true;
     client
       .get("/auth/me")
-      .then((res) => setUser(res.data.user))
-      .catch(() => localStorage.removeItem("cl_token"))
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (!active) return;
+        setUser(res.data.user);
+        saveCachedUser(res.data.user);
+      })
+      .catch((err) => {
+        if (!active) return;
+        // Only clear session on explicit 401 so transient offline/cold-start keeps UI snappy
+        if (err?.response?.status === 401) {
+          localStorage.removeItem("cl_token");
+          saveCachedUser(null);
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  async function login(username, password) {
+  const login = useCallback(async (username, password) => {
     const res = await client.post("/auth/login", { username, password });
     localStorage.setItem("cl_token", res.data.token);
+    saveCachedUser(res.data.user);
     setUser(res.data.user);
     return res.data;
-  }
+  }, []);
 
-  // Separate from login() above - posts to /admin/login, which only issues
-  // a token if the account has is_admin set. A non-admin's correct
-  // password still gets rejected here.
-  async function adminLogin(username, password) {
+  const adminLogin = useCallback(async (username, password) => {
     const res = await client.post("/admin/login", { username, password });
     localStorage.setItem("cl_token", res.data.token);
+    saveCachedUser(res.data.user);
     setUser(res.data.user);
     return res.data;
-  }
+  }, []);
 
-  async function register(name, username, password) {
+  const register = useCallback(async (name, username, password) => {
     const res = await client.post("/auth/register", { name, username, password });
     localStorage.setItem("cl_token", res.data.token);
+    saveCachedUser(res.data.user);
     setUser(res.data.user);
     return res.data;
-  }
+  }, []);
 
-  function logout() {
+  const logout = useCallback(() => {
     localStorage.removeItem("cl_token");
+    saveCachedUser(null);
     setUser(null);
-  }
+  }, []);
 
-  return (
-    <AuthContext.Provider value={{ user, loading, login, adminLogin, register, logout }}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({ user, loading, login, adminLogin, register, logout }),
+    [user, loading, login, adminLogin, register, logout]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

@@ -1,36 +1,34 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import AppShell from "../components/AppShell";
 import PartViewer from "../components/3d/PartViewer";
 import PartIcon from "../components/PartIcon";
 import { CATEGORY_COLOR } from "../constants/categoryColors";
-import client from "../api/client";
-
-const gridVariants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.04 } },
-};
-
-const cardVariants = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.3, ease: "easeOut" } },
-};
+import { fetchComponentsCached, getCachedComponents } from "../api/client";
 
 export default function Components() {
-  const [items, setItems] = useState([]);
-  const [selectedKey, setSelectedKey] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getCachedComponents();
+  const [items, setItems] = useState(() => initialCached || []);
+  const [selectedKey, setSelectedKey] = useState(() => initialCached?.[0]?.key || null);
+  const [loading, setLoading] = useState(() => !initialCached);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    client
-      .get("/components")
-      .then((res) => {
-        setItems(res.data.components);
-        if (res.data.components.length) setSelectedKey(res.data.components[0].key);
+    let active = true;
+    fetchComponentsCached()
+      .then((list) => {
+        if (!active) return;
+        setItems(list);
+        setSelectedKey((prev) => prev || list[0]?.key || null);
       })
-      .catch(() => setError("Couldn't load the component catalog. Is the backend running?"))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (active) setError("Couldn't load the component catalog. Is the backend running?");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const selected = items.find((c) => c.key === selectedKey);
@@ -48,22 +46,19 @@ export default function Components() {
 
         {!loading && !error && (
           <div style={styles.layout}>
-            <motion.div style={styles.grid} variants={gridVariants} initial="hidden" animate="show">
+            <div style={styles.grid}>
               {items.map((c) => (
-                <motion.button
+                <button
                   key={c.key}
                   onClick={() => setSelectedKey(c.key)}
-                  variants={cardVariants}
-                  whileHover={{ y: -4, scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  transition={{ duration: 0.18 }}
+                  className="comp-card"
                   style={{
                     ...styles.card,
                     borderColor: c.key === selectedKey ? CATEGORY_COLOR[c.category] : "var(--border)",
                     background: c.key === selectedKey ? "var(--surface-2)" : "var(--surface)",
                   }}
                 >
-                  <PartIcon category={c.category} size={44} />
+                  <PartIcon category={c.category} partKey={c.key} size={44} />
                   <span style={styles.cardName}>{c.name}</span>
                   <span style={{ ...styles.categoryChip, color: CATEGORY_COLOR[c.category] }}>
                     {c.category}
@@ -73,26 +68,15 @@ export default function Components() {
                       {c.default_value} {c.unit}
                     </span>
                   )}
-                </motion.button>
+                </button>
               ))}
-            </motion.div>
+            </div>
 
             <div style={styles.detailPanel}>
               <div style={styles.viewer}>
-                <AnimatePresence mode="wait">
-                  {selected && (
-                    <motion.div
-                      key={selected.key}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.25 }}
-                      style={{ width: "100%", height: "100%" }}
-                    >
-                      <PartViewer modelType={selected.model_type} partKey={selected.key} name={selected.name} />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                {selected && (
+                  <PartViewer modelType={selected.model_type} partKey={selected.key} name={selected.name} />
+                )}
                 {selected && (
                   <span style={{ ...styles.viewerChip, color: CATEGORY_COLOR[selected.category] }}>
                     {selected.category}
@@ -127,9 +111,11 @@ export default function Components() {
                   </div>
                   <div style={styles.specTable}>
                     <Spec label="Terminals" value={selected.terminal_count} idx={0} />
-                    {Object.entries(selected.spec || {}).map(([k, v], i) => (
-                      <Spec key={k} label={k.replace(/_/g, " ")} value={v} idx={i + 1} />
-                    ))}
+                    {Object.entries(selected.spec || {})
+                      .filter(([k, v]) => k !== "pins" && v !== null && v !== undefined)
+                      .map(([k, v], i) => (
+                        <Spec key={k} label={k.replace(/_/g, " ")} value={formatSpecValue(v)} idx={i + 1} />
+                      ))}
                   </div>
                 </div>
               )}
@@ -141,11 +127,27 @@ export default function Components() {
   );
 }
 
+function formatSpecValue(value) {
+  if (typeof value === "string" || typeof value === "number") return value;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) {
+    const primitives = value.filter((item) => typeof item !== "object" || item === null);
+    return primitives.length === value.length ? primitives.join(", ") : `${value.length} items`;
+  }
+  if (typeof value === "object") {
+    return Object.entries(value)
+      .filter(([, val]) => typeof val !== "object")
+      .map(([key, val]) => `${key}: ${val}`)
+      .join(" · ") || "—";
+  }
+  return String(value);
+}
+
 function Spec({ label, value, idx }) {
   return (
     <div style={{ ...styles.specRow, background: idx % 2 === 0 ? "var(--surface-2)" : "transparent" }}>
       <span style={{ color: "var(--text-faint)", fontSize: 12.5, textTransform: "capitalize" }}>{label}</span>
-      <span className="mono" style={{ color: "var(--text)", fontSize: 12.5 }}>{value}</span>
+      <span className="mono" style={{ color: "var(--text)", fontSize: 12.5, textAlign: "right" }}>{value}</span>
     </div>
   );
 }
@@ -172,7 +174,7 @@ const styles = {
     border: "1px solid var(--border)",
     borderRadius: "var(--radius)",
     cursor: "pointer",
-    transition: "border-color 0.15s ease, background 0.15s ease",
+    transition: "transform 0.16s ease, border-color 0.16s ease, background 0.16s ease",
   },
   cardName: {
     fontSize: 13.5,

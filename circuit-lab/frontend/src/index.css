@@ -264,14 +264,96 @@ body.custom-cursor-active * {
   100% { stroke-dashoffset: 0; }
 }
 
-/* ============================================================
-   Low-End Device & High-Performance Optimization Engine
-   ============================================================ */
+/* Low-End & Balanced Performance Engine */
+.page-enter {
+  width: 100%;
+  height: 100%;
+  animation: pageFadeSlide 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes pageFadeSlide {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
 
-/* Disable expensive backdrop blurs and heavy filter effects on low devices */
+/* Smooth gentle ambient glow drift (pure transform3d, zero blur-filter cost) */
+@keyframes authGlowDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(28px, 18px, 0); }
+}
+@keyframes authGlowDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(-24px, -16px, 0); }
+}
+.auth-glow-a {
+  animation: authGlowDriftA 14s ease-in-out infinite;
+  will-change: transform;
+}
+.auth-glow-b {
+  animation: authGlowDriftB 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Crisp normal hover/press animations for cards & rows */
+.comp-card:hover {
+  transform: translate3d(0, -3px, 0);
+  border-color: var(--border-bright);
+}
+.comp-card:active {
+  transform: scale(0.98);
+}
+
+.dashboard-row {
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.dashboard-row:hover {
+  transform: translate3d(3px, 0, 0);
+  border-color: var(--primary) !important;
+  background: var(--surface-2) !important;
+}
+
+.stat-card-anim {
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.stat-card-anim:hover {
+  transform: translate3d(0, -2px, 0);
+}
+
+/* Smooth modal entrance */
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes backdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.tut-backdrop {
+  animation: backdropFadeIn 0.18s ease-out;
+}
+.tut-modal-pop {
+  animation: modalPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Disable expensive backdrop blurs & heavy filters on low and balanced devices
+   (Chrome software-blurs entire WebGL canvas layers behind backdrop-filter every frame!) */
 .perf-tier-low *,
 .perf-tier-low *::before,
-.perf-tier-low *::after {
+.perf-tier-low *::after,
+.perf-tier-balanced *,
+.perf-tier-balanced *::before,
+.perf-tier-balanced *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -282,9 +364,17 @@ body.custom-cursor-active * {
 }
 
 .perf-tier-low .part3d-label,
-.perf-tier-low .part3d-code-badge {
-  background: rgba(16, 22, 29, 0.98) !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5) !important;
+.perf-tier-low .part3d-code-badge,
+.perf-tier-balanced .part3d-label,
+.perf-tier-balanced .part3d-code-badge {
+  background: rgba(16, 22, 29, 0.96) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+}
+
+.cursor-core,
+.cursor-ring {
+  will-change: transform, opacity;
+  transition: opacity 0.12s ease;
 }
 
 /* Hardware-accelerated canvas containers */
@@ -294,8 +384,23 @@ canvas {
   touch-action: none;
 }
 
-/* Skip layout calculation on off-screen gallery items */
+/* Skip layout calculation on off-screen gallery & palette items */
 .card-content-visibility {
   content-visibility: auto;
   contain-intrinsic-size: 280px 320px;
+}
+
+.palette-item-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: 220px 46px;
+}
+
+.cl-palette-item {
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.cl-palette-item:hover {
+  transform: translateX(-2px);
+}
+.cl-palette-item:active {
+  transform: scale(0.98);
 }

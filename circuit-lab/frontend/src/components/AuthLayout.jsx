@@ -8,12 +8,26 @@ export default function AuthLayout({ eyebrow, title, subtitle, children }) {
 
       {/* soft floating color blobs - green + coral, drifting slowly for depth */}
       <motion.div
-        style={{ ...styles.blob, width: 340, height: 340, top: "-8%", left: "2%", background: "var(--primary)" }}
+        style={{
+          ...styles.blob,
+          width: 480,
+          height: 480,
+          top: "-14%",
+          left: "-2%",
+          background: "radial-gradient(circle, rgba(47, 214, 111, 0.22) 0%, transparent 66%)",
+        }}
         animate={{ x: [0, 30, 0], y: [0, 20, 0] }}
         transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
       />
       <motion.div
-        style={{ ...styles.blob, width: 300, height: 300, bottom: "-10%", left: "28%", background: "var(--accent)" }}
+        style={{
+          ...styles.blob,
+          width: 440,
+          height: 440,
+          bottom: "-14%",
+          left: "24%",
+          background: "radial-gradient(circle, rgba(255, 111, 94, 0.20) 0%, transparent 66%)",
+        }}
         animate={{ x: [0, -25, 0], y: [0, -15, 0] }}
         transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
       />
@@ -22,7 +36,7 @@ export default function AuthLayout({ eyebrow, title, subtitle, children }) {
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
+          transition={{ duration: 0.45, ease: "easeOut" }}
         >
           <div className="eyebrow" style={{ marginBottom: 14 }}>
             ● CIRCUITLAB
@@ -38,7 +52,7 @@ export default function AuthLayout({ eyebrow, title, subtitle, children }) {
             breaks — all in the browser.
           </p>
           <div style={styles.badgeRow}>
-            <span style={styles.badge}>28 components</span>
+            <span style={styles.badge}>99 components</span>
             <span style={styles.badge}>Live 3D catalog</span>
           </div>
         </motion.div>
@@ -48,7 +62,7 @@ export default function AuthLayout({ eyebrow, title, subtitle, children }) {
         style={styles.cardWrap}
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: "easeOut", delay: 0.1 }}
+        transition={{ duration: 0.4, ease: "easeOut", delay: 0.06 }}
       >
         <div style={styles.card}>
           <div style={styles.cardGlow} />
@@ -78,10 +92,9 @@ const styles = {
   blob: {
     position: "absolute",
     borderRadius: "50%",
-    filter: "blur(90px)",
-    opacity: 0.16,
     zIndex: 0,
     pointerEvents: "none",
+    willChange: "transform",
   },
   brandPanel: {
     position: "relative",

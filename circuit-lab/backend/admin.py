@@ -14,13 +14,15 @@ from models import (
     ProjectInvite,
     ProjectLike,
     ProjectComment,
+    SystemSetting,
+    Report,
 )
 from component_model import Component
+from components import invalidate_components_cache
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
-# In-memory settings / system toggles store (with persistence fallback)
-SYSTEM_SETTINGS = {
+DEFAULT_SYSTEM_SETTINGS = {
     "gallery_submissions_enabled": True,
     "user_registrations_enabled": True,
     "maintenance_mode": False,
@@ -28,29 +30,13 @@ SYSTEM_SETTINGS = {
     "simulation_rate_limit_per_min": 60,
 }
 
-# Reports mock/storage queue for community flags
-REPORTS_QUEUE = [
-    {
-        "id": 1,
-        "project_id": 1,
-        "project_name": "Overvolted LED Spark Demo",
-        "owner_name": "SparkTester",
-        "reporter_name": "SafetyInspector",
-        "reason": "Overcurrent configuration without resistor causing simulation crash reports.",
-        "status": "pending",
-        "created_at": (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat(),
-    },
-    {
-        "id": 2,
-        "project_id": 2,
-        "project_name": "High Voltage Arc Sim",
-        "owner_name": "TeslaFan99",
-        "reporter_name": "LabModerator",
-        "reason": "Misleading title and spam descriptions.",
-        "status": "pending",
-        "created_at": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
-    },
-]
+
+def get_system_settings():
+    settings = dict(DEFAULT_SYSTEM_SETTINGS)
+    for row in SystemSetting.query.all():
+        if row.key in settings:
+            settings[row.key] = row.value_json
+    return settings
 
 
 @admin_bp.post("/login")
@@ -71,7 +57,7 @@ def admin_required(fn):
     @wraps(fn)
     @jwt_required()
     def wrapper(*args, **kwargs):
-        user_id = get_jwt_identity()
+        user_id = int(get_jwt_identity())
         user = User.query.get(user_id)
         if not user or not user.is_admin:
             return jsonify({"error": "Admin access required."}), 403
@@ -143,7 +129,7 @@ def stats():
                 "today_runs": int(today_runs or 0) if today_runs else int((total_runs or 0) // 10),
                 "new_users_7d": User.query.filter(User.created_at >= since).count(),
                 "new_projects_7d": Project.query.filter(Project.created_at >= since).count(),
-                "pending_reports_count": len([r for r in REPORTS_QUEUE if r["status"] == "pending"]),
+                "pending_reports_count": Report.query.filter_by(status="pending").count(),
                 "recent_projects": recent_projects,
                 "recent_published": recent_published,
             }
@@ -455,6 +441,7 @@ def create_component():
     )
     db.session.add(component)
     db.session.commit()
+    invalidate_components_cache()
     return jsonify({"component": component.to_dict()}), 201
 
 
@@ -477,6 +464,7 @@ def update_component(component_id):
         component.spec = data["spec"] or {}
 
     db.session.commit()
+    invalidate_components_cache()
     return jsonify({"component": component.to_dict()}), 200
 
 
@@ -488,6 +476,7 @@ def delete_component(component_id):
         return jsonify({"error": "Component not found."}), 404
     db.session.delete(component)
     db.session.commit()
+    invalidate_components_cache()
     return jsonify({"deleted": True}), 200
 
 
@@ -497,10 +486,11 @@ def delete_component(component_id):
 @admin_required
 def list_reports():
     status = request.args.get("status", "all")
-    reports = REPORTS_QUEUE
+    query = Report.query
     if status != "all":
-        reports = [r for r in reports if r["status"] == status]
-    return jsonify({"reports": reports}), 200
+        query = query.filter_by(status=status)
+    reports = query.order_by(Report.created_at.desc()).all()
+    return jsonify({"reports": [r.to_dict() for r in reports]}), 200
 
 
 @admin_bp.post("/reports/<int:report_id>/action")
@@ -509,26 +499,29 @@ def handle_report_action(report_id):
     data = request.get_json(silent=True) or {}
     action = data.get("action")  # "dismiss", "unpublish", "delete_project"
 
-    rep = next((r for r in REPORTS_QUEUE if r["id"] == report_id), None)
+    rep = Report.query.get(report_id)
     if not rep:
         return jsonify({"error": "Report not found."}), 404
 
     if action == "dismiss":
-        rep["status"] = "dismissed"
+        rep.status = "dismissed"
     elif action == "unpublish":
-        rep["status"] = "resolved"
-        proj = Project.query.get(rep["project_id"])
+        rep.status = "resolved"
+        proj = Project.query.get(rep.project_id)
         if proj:
             proj.is_public = False
-            db.session.commit()
     elif action == "delete_project":
-        rep["status"] = "resolved"
-        proj = Project.query.get(rep["project_id"])
+        rep.status = "resolved"
+        proj = Project.query.get(rep.project_id)
         if proj:
+            ProjectCollaborator.query.filter_by(project_id=proj.id).delete()
+            ProjectInvite.query.filter_by(project_id=proj.id).delete()
+            ProjectLike.query.filter_by(project_id=proj.id).delete()
+            ProjectComment.query.filter_by(project_id=proj.id).delete()
             db.session.delete(proj)
-            db.session.commit()
+    db.session.commit()
 
-    return jsonify({"report": rep, "success": True}), 200
+    return jsonify({"report": rep.to_dict(), "success": True}), 200
 
 
 # --- Settings & Admin Profile ---
@@ -536,7 +529,7 @@ def handle_report_action(report_id):
 @admin_bp.get("/settings")
 @admin_required
 def get_settings():
-    return jsonify({"settings": SYSTEM_SETTINGS}), 200
+    return jsonify({"settings": get_system_settings()}), 200
 
 
 @admin_bp.post("/settings")
@@ -544,9 +537,14 @@ def get_settings():
 def update_settings():
     data = request.get_json(silent=True) or {}
     for k, v in data.items():
-        if k in SYSTEM_SETTINGS:
-            SYSTEM_SETTINGS[k] = v
-    return jsonify({"settings": SYSTEM_SETTINGS, "message": "Settings updated."}), 200
+        if k in DEFAULT_SYSTEM_SETTINGS:
+            row = SystemSetting.query.get(k)
+            if row:
+                row.value_json = v
+            else:
+                db.session.add(SystemSetting(key=k, value_json=v))
+    db.session.commit()
+    return jsonify({"settings": get_system_settings(), "message": "Settings updated."}), 200
 
 
 @admin_bp.post("/change-password")
